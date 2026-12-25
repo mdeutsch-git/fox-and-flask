@@ -1,5 +1,10 @@
+import catalogue from "./drinks.json" with { type: "json" };
+import { units } from "./import.ts";
+
 export type Entry = { name: string; q: number; unit: string };
 export type Drink = {
+  id: string;
+  steps?: string[];
   name: string;
   pic: number;
   taste: string;
@@ -16,8 +21,9 @@ export type Profile = {
   notes: Record<string, string>;
   history: string[];
 };
-export type Bar = { stock: string[]; list: string[]; people: Profile[] };
-const profile = (name: string): Profile => ({
+export type Cabinet = { stock: string[]; list: string[]; imports: Drink[] };
+export type Bar = Cabinet & { people: Profile[] };
+export const profile = (name: string): Profile => ({
   name,
   fav: [],
   ratings: {},
@@ -25,6 +31,7 @@ const profile = (name: string): Profile => ({
   history: [],
 });
 export const seed: Bar = {
+  imports: [],
   stock: [
     "Bourbon",
     "St-Germain",
@@ -40,28 +47,159 @@ export const seed: Bar = {
   list: [],
   people: [profile("Host"), profile("Guest")],
 };
-const strings = (x: unknown) =>
-  Array.isArray(x) && x.every((s) => typeof s === "string");
-export function valid(x: any): x is Bar {
+const text = (x: unknown): x is string =>
+  typeof x === "string" && !!x.trim() && !x.includes("\0");
+const strings = (x: unknown): x is string[] =>
+  Array.isArray(x) && x.every(text);
+const record = (x: unknown): x is Record<string, unknown> =>
+  typeof x === "object" && x !== null && !Array.isArray(x);
+export function exact(
+  x: unknown,
+  keys: string[],
+): x is Record<string, unknown> {
   return (
-    strings(x?.stock) &&
-    strings(x?.list) &&
-    Array.isArray(x?.people) &&
-    x.people.length === 2 &&
-    x.people.every(
-      (p: any) =>
-        typeof p?.name === "string" &&
-        p.name.trim() &&
-        strings(p.fav) &&
-        strings(p.history) &&
-        p.notes &&
-        p.ratings &&
-        Object.values(p.notes).every((s) => typeof s === "string") &&
-        Object.values(p.ratings).every(
-          (n) => typeof n === "number" && n >= 1 && n <= 5,
-        ),
-    )
+    record(x) &&
+    Object.keys(x).length === keys.length &&
+    keys.every((k) => Object.hasOwn(x, k))
   );
+}
+const importedId = (id: string) =>
+  /^(import-[a-f0-9-]{36}|legacy-.+)$/s.test(id);
+const recipeId = (id: string) => /^drink-\d{3}$/.test(id) || importedId(id);
+export function validProfile(p: unknown, requireIds = false): p is Profile {
+  return (
+    exact(p, ["name", "fav", "history", "notes", "ratings"]) &&
+    text(p.name) &&
+    strings(p.fav) &&
+    strings(p.history) &&
+    record(p.notes) &&
+    record(p.ratings) &&
+    Object.values(p.notes).every(
+      (s) => typeof s === "string" && !s.includes("\0"),
+    ) &&
+    Object.values(p.ratings).every(
+      (n) => typeof n === "number" && Number.isInteger(n) && n >= 1 && n <= 5,
+    ) &&
+    (!requireIds ||
+      [
+        ...p.fav,
+        ...p.history,
+        ...Object.keys(p.notes),
+        ...Object.keys(p.ratings),
+      ].every(recipeId))
+  );
+}
+
+function validImports(items: unknown, legacy: boolean) {
+  if (!Array.isArray(items)) return false;
+  const names = new Set(catalogue.map((d) => d.name.toLowerCase()));
+  const ids = new Set<string>();
+  return items.every((d: unknown) => {
+    if (!record(d)) return false;
+    const fields = [
+      "name",
+      "kind",
+      "source",
+      "method",
+      "taste",
+      "finish",
+      "pic",
+      "items",
+      "steps",
+    ];
+    if (!legacy || d.id !== undefined) {
+      if (!text(d.id) || !importedId(d.id) || ids.has(d.id)) return false;
+      ids.add(d.id);
+      fields.push("id");
+    }
+    if (
+      !exact(d, fields) ||
+      !text(d.name) ||
+      names.has(d.name.trim().toLowerCase())
+    )
+      return false;
+    names.add(d.name.trim().toLowerCase());
+    return (
+      d.kind === "Imported" &&
+      d.source === "imported" &&
+      d.method === "custom" &&
+      d.taste === "Custom" &&
+      d.pic === 5 &&
+      text(d.finish) &&
+      strings(d.steps) &&
+      d.steps.length > 0 &&
+      Array.isArray(d.items) &&
+      d.items.length > 0 &&
+      d.items.length <= 30 &&
+      d.items.every(
+        (i: unknown) =>
+          exact(i, ["name", "q", "unit"]) &&
+          text(i.name) &&
+          text(i.unit) &&
+          units.includes(i.unit) &&
+          typeof i.q === "number" &&
+          Number.isFinite(i.q) &&
+          i.q > 0 &&
+          i.q <= 300000,
+      )
+    );
+  });
+}
+
+export function validCabinet(x: unknown): x is Cabinet {
+  return (
+    exact(x, ["stock", "list", "imports"]) &&
+    strings(x.stock) &&
+    strings(x.list) &&
+    validImports(x.imports, false)
+  );
+}
+
+type Backup = Omit<Bar, "imports"> & {
+  imports?: (Omit<Drink, "id"> & { id?: string })[];
+};
+export function valid(x: unknown): x is Backup {
+  return (
+    record(x) &&
+    exact(x, [
+      "stock",
+      "list",
+      "people",
+      ...(x.imports === undefined ? [] : ["imports"]),
+    ]) &&
+    strings(x.stock) &&
+    strings(x.list) &&
+    (x.imports === undefined || validImports(x.imports, true)) &&
+    Array.isArray(x.people) &&
+    x.people.length === 2 &&
+    x.people.every((p) => validProfile(p))
+  );
+}
+
+// Preserve unknown legacy references even if their recipes are no longer installed.
+export function restoreDevice(x: unknown): Bar {
+  if (!valid(x)) throw Error("Invalid backup");
+  const imports = (x.imports ?? []).map((d) => ({
+    ...d,
+    id: d.id ?? "legacy-" + d.name,
+  }));
+  const names = new Map([...catalogue, ...imports].map((d) => [d.name, d.id]));
+  const ref = (name: string) =>
+    names.get(name) ?? (recipeId(name) ? name : "legacy-" + name);
+  const remap = <T>(dict: Record<string, T>) =>
+    Object.fromEntries(Object.entries(dict).map(([k, v]) => [ref(k), v]));
+  const people = x.people.map((p) => ({
+    name: p.name,
+    fav: p.fav.map(ref),
+    history: p.history.map(ref),
+    notes: remap(p.notes),
+    ratings: remap(p.ratings),
+  }));
+  return { stock: x.stock, list: x.list, imports, people };
+}
+
+export function cabinetOf({ stock, list, imports }: Bar): Cabinet {
+  return { stock, list, imports };
 }
 export function missing(d: Drink, s: string[]) {
   return d.items

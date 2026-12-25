@@ -1,5 +1,6 @@
 import type { Drink } from "./model.ts";
 export function directions(d: Drink) {
+  if (d.steps) return d.steps;
   const last = d.items.at(-1)!.name;
   const shake = "Shake with plenty of ice for 12–15 seconds.";
   const moves: Record<string, string[]> = {

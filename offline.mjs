@@ -3,7 +3,11 @@ const files = [
   "/",
   ...fs
     .readdirSync("dist", { recursive: true })
-    .filter((f) => fs.statSync("dist/" + f).isFile() && f !== "sw.js")
+    .filter((f) =>
+      /^(?:index\.html|manifest\.webmanifest|[\w-]+\.(?:webp|png|svg)|assets\/[\w.-]+\.(?:js|css))$/.test(
+        f,
+      ),
+    )
     .map((f) => "/" + f),
 ];
 fs.writeFileSync(

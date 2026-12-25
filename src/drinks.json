@@ -1,5 +1,6 @@
 [
   {
+    "id": "drink-001",
     "name": "Old Fashioned",
     "pic": 0,
     "taste": "Spirit-forward",
@@ -31,6 +32,7 @@
     "kind": "Classic"
   },
   {
+    "id": "drink-002",
     "name": "Mezcal Margarita",
     "pic": 1,
     "taste": "Smoky",
@@ -57,6 +59,7 @@
     "kind": "House"
   },
   {
+    "id": "drink-003",
     "name": "Mint Julep",
     "pic": 2,
     "taste": "Minty",
@@ -88,6 +91,7 @@
     "kind": "Classic"
   },
   {
+    "id": "drink-004",
     "name": "Paloma",
     "pic": 3,
     "taste": "Refreshing",
@@ -119,6 +123,7 @@
     "kind": "Classic"
   },
   {
+    "id": "drink-005",
     "name": "Whiskey Sour",
     "pic": 4,
     "taste": "Tart",
@@ -145,6 +150,7 @@
     "kind": "Classic"
   },
   {
+    "id": "drink-006",
     "name": "Manhattan",
     "pic": 5,
     "taste": "Spirit-forward",
@@ -171,6 +177,7 @@
     "kind": "Classic"
   },
   {
+    "id": "drink-007",
     "name": "Margarita",
     "pic": 1,
     "taste": "Tart",
@@ -197,6 +204,7 @@
     "kind": "Classic"
   },
   {
+    "id": "drink-008",
     "name": "Mezcal Paloma",
     "pic": 3,
     "taste": "Smoky",
@@ -228,6 +236,7 @@
     "kind": "House"
   },
   {
+    "id": "drink-009",
     "name": "Rye Old Fashioned",
     "pic": 0,
     "taste": "Spirit-forward",
@@ -259,6 +268,7 @@
     "kind": "House"
   },
   {
+    "id": "drink-010",
     "name": "Rye Julep",
     "pic": 2,
     "taste": "Minty",
@@ -290,6 +300,7 @@
     "kind": "House"
   },
   {
+    "id": "drink-011",
     "name": "Mezcal Old Fashioned",
     "pic": 0,
     "taste": "Smoky",
@@ -316,6 +327,7 @@
     "kind": "House"
   },
   {
+    "id": "drink-012",
     "name": "Elderflower Julep",
     "pic": 2,
     "taste": "Minty",
@@ -347,6 +359,7 @@
     "kind": "House"
   },
   {
+    "id": "drink-013",
     "name": "Bourbon & Bloom",
     "pic": 0,
     "taste": "Floral",
@@ -368,6 +381,7 @@
     "kind": "House"
   },
   {
+    "id": "drink-014",
     "name": "Elderflower Spritz",
     "pic": 10,
     "taste": "Floral",
@@ -394,6 +408,7 @@
     "kind": "House"
   },
   {
+    "id": "drink-015",
     "name": "Garden Highball",
     "pic": 7,
     "taste": "Floral",
@@ -420,6 +435,7 @@
     "kind": "House"
   },
   {
+    "id": "drink-016",
     "name": "Whiskey Smash",
     "pic": 7,
     "taste": "Minty",
@@ -451,6 +467,7 @@
     "kind": "House"
   },
   {
+    "id": "drink-017",
     "name": "Rye Sour",
     "pic": 4,
     "taste": "Tart",
@@ -477,6 +494,7 @@
     "kind": "House"
   },
   {
+    "id": "drink-018",
     "name": "Tommy’s Margarita",
     "pic": 1,
     "taste": "Tart",
@@ -503,6 +521,7 @@
     "kind": "Classic"
   },
   {
+    "id": "drink-019",
     "name": "Boulevardier",
     "pic": 6,
     "taste": "Bitter",
@@ -529,6 +548,7 @@
     "kind": "Classic"
   },
   {
+    "id": "drink-020",
     "name": "Paper Plane",
     "pic": 9,
     "taste": "Bittersweet",
@@ -560,6 +580,7 @@
     "kind": "Classic"
   },
   {
+    "id": "drink-021",
     "name": "Naked and Famous",
     "pic": 9,
     "taste": "Smoky",
@@ -591,6 +612,7 @@
     "kind": "Classic"
   },
   {
+    "id": "drink-022",
     "name": "Negroni",
     "pic": 6,
     "taste": "Bitter",
@@ -617,6 +639,7 @@
     "kind": "Classic"
   },
   {
+    "id": "drink-023",
     "name": "Mojito",
     "pic": 7,
     "taste": "Minty",
@@ -653,6 +676,7 @@
     "kind": "Classic"
   },
   {
+    "id": "drink-024",
     "name": "Daiquiri",
     "pic": 9,
     "taste": "Tart",
@@ -679,6 +703,7 @@
     "kind": "Classic"
   },
   {
+    "id": "drink-025",
     "name": "Espresso Martini",
     "pic": 12,
     "taste": "Rich",
@@ -710,6 +735,7 @@
     "kind": "Classic"
   },
   {
+    "id": "drink-026",
     "name": "Moscow Mule",
     "pic": 11,
     "taste": "Refreshing",
@@ -736,6 +762,7 @@
     "kind": "Classic"
   },
   {
+    "id": "drink-027",
     "name": "Dry Martini",
     "pic": 8,
     "taste": "Spirit-forward",
@@ -757,6 +784,7 @@
     "kind": "Classic"
   },
   {
+    "id": "drink-028",
     "name": "French 75",
     "pic": 10,
     "taste": "Refreshing",
@@ -788,6 +816,7 @@
     "kind": "Classic"
   },
   {
+    "id": "drink-029",
     "name": "Americano",
     "pic": 6,
     "taste": "Bitter",
@@ -814,6 +843,7 @@
     "kind": "Classic"
   },
   {
+    "id": "drink-030",
     "name": "Angel Face",
     "pic": 5,
     "taste": "Fruity",
@@ -840,6 +870,7 @@
     "kind": "Classic"
   },
   {
+    "id": "drink-031",
     "name": "Alexander",
     "pic": 13,
     "taste": "Rich",
@@ -866,6 +897,7 @@
     "kind": "Classic"
   },
   {
+    "id": "drink-032",
     "name": "Aviation",
     "pic": 9,
     "taste": "Floral",
@@ -897,6 +929,7 @@
     "kind": "Classic"
   },
   {
+    "id": "drink-033",
     "name": "Bee’s Knees",
     "pic": 9,
     "taste": "Floral",
@@ -928,6 +961,7 @@
     "kind": "Classic"
   },
   {
+    "id": "drink-034",
     "name": "Bellini",
     "pic": 10,
     "taste": "Fruity",
@@ -949,6 +983,7 @@
     "kind": "Classic"
   },
   {
+    "id": "drink-035",
     "name": "Between the Sheets",
     "pic": 9,
     "taste": "Tart",
@@ -980,6 +1015,7 @@
     "kind": "Classic"
   },
   {
+    "id": "drink-036",
     "name": "Black Russian",
     "pic": 15,
     "taste": "Rich",
@@ -1001,6 +1037,7 @@
     "kind": "Classic"
   },
   {
+    "id": "drink-037",
     "name": "Bloody Mary",
     "pic": 3,
     "taste": "Savoury",
@@ -1047,6 +1084,7 @@
     "kind": "Classic"
   },
   {
+    "id": "drink-038",
     "name": "Bramble",
     "pic": 3,
     "taste": "Fruity",
@@ -1078,6 +1116,7 @@
     "kind": "Classic"
   },
   {
+    "id": "drink-039",
     "name": "Caipirinha",
     "pic": 1,
     "taste": "Tart",
@@ -1104,6 +1143,7 @@
     "kind": "Classic"
   },
   {
+    "id": "drink-040",
     "name": "Cardinale",
     "pic": 5,
     "taste": "Bitter",
@@ -1130,6 +1170,7 @@
     "kind": "Classic"
   },
   {
+    "id": "drink-041",
     "name": "Casino",
     "pic": 9,
     "taste": "Tart",
@@ -1161,6 +1202,7 @@
     "kind": "Classic"
   },
   {
+    "id": "drink-042",
     "name": "Chartreuse Swizzle",
     "pic": 7,
     "taste": "Herbal",
@@ -1192,6 +1234,7 @@
     "kind": "Classic"
   },
   {
+    "id": "drink-043",
     "name": "Clover Club",
     "pic": 3,
     "taste": "Fruity",
@@ -1223,6 +1266,7 @@
     "kind": "Classic"
   },
   {
+    "id": "drink-044",
     "name": "Corpse Reviver #2",
     "pic": 9,
     "taste": "Tart",
@@ -1259,6 +1303,7 @@
     "kind": "Classic"
   },
   {
+    "id": "drink-045",
     "name": "Cosmopolitan",
     "pic": 5,
     "taste": "Fruity",
@@ -1290,6 +1335,7 @@
     "kind": "Classic"
   },
   {
+    "id": "drink-046",
     "name": "Cuba Libre",
     "pic": 15,
     "taste": "Refreshing",
@@ -1316,6 +1362,7 @@
     "kind": "Classic"
   },
   {
+    "id": "drink-047",
     "name": "Dark ’n’ Stormy",
     "pic": 15,
     "taste": "Spicy",
@@ -1337,6 +1384,7 @@
     "kind": "Classic"
   },
   {
+    "id": "drink-048",
     "name": "Fernandito",
     "pic": 15,
     "taste": "Bitter",
@@ -1358,6 +1406,7 @@
     "kind": "Classic"
   },
   {
+    "id": "drink-049",
     "name": "French Connection",
     "pic": 0,
     "taste": "Spirit-forward",
@@ -1379,6 +1428,7 @@
     "kind": "Classic"
   },
   {
+    "id": "drink-050",
     "name": "French Martini",
     "pic": 9,
     "taste": "Fruity",
@@ -1405,6 +1455,7 @@
     "kind": "Classic"
   },
   {
+    "id": "drink-051",
     "name": "Garibaldi",
     "pic": 10,
     "taste": "Bittersweet",
@@ -1426,6 +1477,7 @@
     "kind": "Classic"
   },
   {
+    "id": "drink-052",
     "name": "Gin Basil Smash",
     "pic": 7,
     "taste": "Herbal",
@@ -1457,6 +1509,7 @@
     "kind": "Classic"
   },
   {
+    "id": "drink-053",
     "name": "Gin Fizz",
     "pic": 14,
     "taste": "Tart",
@@ -1488,6 +1541,7 @@
     "kind": "Classic"
   },
   {
+    "id": "drink-054",
     "name": "Grand Margarita",
     "pic": 1,
     "taste": "Tart",
@@ -1514,6 +1568,7 @@
     "kind": "Classic"
   },
   {
+    "id": "drink-055",
     "name": "Grasshopper",
     "pic": 13,
     "taste": "Minty",
@@ -1540,6 +1595,7 @@
     "kind": "Classic"
   },
   {
+    "id": "drink-056",
     "name": "Hanky Panky",
     "pic": 5,
     "taste": "Herbal",
@@ -1566,6 +1622,7 @@
     "kind": "Classic"
   },
   {
+    "id": "drink-057",
     "name": "Hemingway Special",
     "pic": 9,
     "taste": "Tart",
@@ -1597,6 +1654,7 @@
     "kind": "Classic"
   },
   {
+    "id": "drink-058",
     "name": "Horse’s Neck",
     "pic": 14,
     "taste": "Spicy",
@@ -1618,6 +1676,7 @@
     "kind": "Classic"
   },
   {
+    "id": "drink-059",
     "name": "Irish Coffee",
     "pic": 12,
     "taste": "Rich",
@@ -1649,6 +1708,7 @@
     "kind": "Classic"
   },
   {
+    "id": "drink-060",
     "name": "John Collins",
     "pic": 14,
     "taste": "Refreshing",
@@ -1680,6 +1740,7 @@
     "kind": "Classic"
   },
   {
+    "id": "drink-061",
     "name": "Jungle Bird",
     "pic": 3,
     "taste": "Bittersweet",
@@ -1716,6 +1777,7 @@
     "kind": "Classic"
   },
   {
+    "id": "drink-062",
     "name": "Kir",
     "pic": 10,
     "taste": "Fruity",
@@ -1737,6 +1799,7 @@
     "kind": "Classic"
   },
   {
+    "id": "drink-063",
     "name": "Last Word",
     "pic": 9,
     "taste": "Herbal",
@@ -1768,6 +1831,7 @@
     "kind": "Classic"
   },
   {
+    "id": "drink-064",
     "name": "Lemon Drop Martini",
     "pic": 9,
     "taste": "Tart",
@@ -1794,6 +1858,7 @@
     "kind": "Classic"
   },
   {
+    "id": "drink-065",
     "name": "Martinez",
     "pic": 5,
     "taste": "Spirit-forward",
@@ -1825,6 +1890,7 @@
     "kind": "Classic"
   },
   {
+    "id": "drink-066",
     "name": "Mary Pickford",
     "pic": 5,
     "taste": "Fruity",
@@ -1856,6 +1922,7 @@
     "kind": "Classic"
   },
   {
+    "id": "drink-067",
     "name": "Mimosa",
     "pic": 10,
     "taste": "Refreshing",
@@ -1877,6 +1944,7 @@
     "kind": "Classic"
   },
   {
+    "id": "drink-068",
     "name": "Paradise",
     "pic": 9,
     "taste": "Fruity",
@@ -1903,6 +1971,7 @@
     "kind": "Classic"
   },
   {
+    "id": "drink-069",
     "name": "Piña Colada",
     "pic": 13,
     "taste": "Tropical",
@@ -1929,6 +1998,7 @@
     "kind": "Classic"
   },
   {
+    "id": "drink-070",
     "name": "Pisco Sour",
     "pic": 4,
     "taste": "Tart",
@@ -1960,6 +2030,7 @@
     "kind": "Classic"
   },
   {
+    "id": "drink-071",
     "name": "Remember the Maine",
     "pic": 5,
     "taste": "Spirit-forward",
@@ -1991,6 +2062,7 @@
     "kind": "Classic"
   },
   {
+    "id": "drink-072",
     "name": "Russian Spring Punch",
     "pic": 3,
     "taste": "Fruity",
@@ -2027,6 +2099,7 @@
     "kind": "Classic"
   },
   {
+    "id": "drink-073",
     "name": "Rusty Nail",
     "pic": 0,
     "taste": "Spirit-forward",
@@ -2048,6 +2121,7 @@
     "kind": "Classic"
   },
   {
+    "id": "drink-074",
     "name": "Sea Breeze",
     "pic": 3,
     "taste": "Refreshing",
@@ -2074,6 +2148,7 @@
     "kind": "Classic"
   },
   {
+    "id": "drink-075",
     "name": "Sex on the Beach",
     "pic": 3,
     "taste": "Fruity",
@@ -2105,6 +2180,7 @@
     "kind": "Classic"
   },
   {
+    "id": "drink-076",
     "name": "Sidecar",
     "pic": 9,
     "taste": "Tart",
@@ -2131,6 +2207,7 @@
     "kind": "Classic"
   },
   {
+    "id": "drink-077",
     "name": "South Side",
     "pic": 9,
     "taste": "Minty",
@@ -2162,6 +2239,7 @@
     "kind": "Classic"
   },
   {
+    "id": "drink-078",
     "name": "Spritz",
     "pic": 10,
     "taste": "Bittersweet",
@@ -2188,6 +2266,7 @@
     "kind": "Classic"
   },
   {
+    "id": "drink-079",
     "name": "Stinger",
     "pic": 8,
     "taste": "Minty",
@@ -2209,6 +2288,7 @@
     "kind": "Classic"
   },
   {
+    "id": "drink-080",
     "name": "Tequila Sunrise",
     "pic": 10,
     "taste": "Fruity",
@@ -2235,6 +2315,7 @@
     "kind": "Classic"
   },
   {
+    "id": "drink-081",
     "name": "Tipperary",
     "pic": 5,
     "taste": "Herbal",
@@ -2266,6 +2347,7 @@
     "kind": "Classic"
   },
   {
+    "id": "drink-082",
     "name": "Trinidad Sour",
     "pic": 5,
     "taste": "Bitter",
@@ -2297,6 +2379,7 @@
     "kind": "Classic"
   },
   {
+    "id": "drink-083",
     "name": "Vesper",
     "pic": 8,
     "taste": "Spirit-forward",
@@ -2323,6 +2406,7 @@
     "kind": "Classic"
   },
   {
+    "id": "drink-084",
     "name": "Vieux Carré",
     "pic": 0,
     "taste": "Spirit-forward",
@@ -2359,6 +2443,7 @@
     "kind": "Classic"
   },
   {
+    "id": "drink-085",
     "name": "White Lady",
     "pic": 9,
     "taste": "Tart",
@@ -2385,6 +2470,7 @@
     "kind": "Classic"
   },
   {
+    "id": "drink-086",
     "name": "Ginger Buck",
     "pic": 11,
     "taste": "Spicy",
@@ -2411,6 +2497,7 @@
     "kind": "House"
   },
   {
+    "id": "drink-087",
     "name": "Mint Lime Cooler",
     "pic": 7,
     "taste": "Minty",
@@ -2442,6 +2529,7 @@
     "kind": "Zero proof"
   },
   {
+    "id": "drink-088",
     "name": "Orchard Fizz",
     "pic": 14,
     "taste": "Refreshing",
@@ -2468,6 +2556,7 @@
     "kind": "Zero proof"
   },
   {
+    "id": "drink-089",
     "name": "Pink Sunset",
     "pic": 3,
     "taste": "Fruity",
@@ -2494,6 +2583,7 @@
     "kind": "Zero proof"
   },
   {
+    "id": "drink-090",
     "name": "Pineapple Snow",
     "pic": 13,
     "taste": "Tropical",
@@ -2520,6 +2610,7 @@
     "kind": "Zero proof"
   },
   {
+    "id": "drink-091",
     "name": "Elderflower Cosmopolitan",
     "pic": 5,
     "taste": "Floral",
