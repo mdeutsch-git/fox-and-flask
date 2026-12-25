@@ -42,23 +42,28 @@ export const seed: Bar = {
 };
 const strings = (x: unknown) =>
   Array.isArray(x) && x.every((s) => typeof s === "string");
-export function valid(x: any): x is Bar {
+const record = (x: unknown): x is Record<string, unknown> =>
+  typeof x === "object" && x !== null && !Array.isArray(x);
+export function valid(x: unknown): x is Bar {
   return (
-    strings(x?.stock) &&
-    strings(x?.list) &&
-    Array.isArray(x?.people) &&
+    record(x) &&
+    strings(x.stock) &&
+    strings(x.list) &&
+    Array.isArray(x.people) &&
     x.people.length === 2 &&
     x.people.every(
-      (p: any) =>
-        typeof p?.name === "string" &&
+      (p: unknown) =>
+        record(p) &&
+        typeof p.name === "string" &&
         p.name.trim() &&
         strings(p.fav) &&
         strings(p.history) &&
-        p.notes &&
-        p.ratings &&
+        record(p.notes) &&
+        record(p.ratings) &&
         Object.values(p.notes).every((s) => typeof s === "string") &&
         Object.values(p.ratings).every(
-          (n) => typeof n === "number" && n >= 1 && n <= 5,
+          (n) =>
+            typeof n === "number" && Number.isInteger(n) && n >= 1 && n <= 5,
         ),
     )
   );

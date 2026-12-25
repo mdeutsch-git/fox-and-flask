@@ -78,9 +78,6 @@ const tabs = ["Home", "Explore", "My bar", "Favourites", "Shopping"];
 const icons = [House, Compass, Wine, Heart, ShoppingBag];
 const toggle = (arr: string[], x: string) =>
   arr.includes(x) ? arr.filter((a) => a !== x) : [...arr, x];
-let invitation = new URLSearchParams(location.hash.slice(1)).get(
-  "invite_token",
-);
 const url = "/.netlify/functions/bar";
 function load() {
   try {
@@ -90,8 +87,12 @@ function load() {
   return seed;
 }
 function App() {
+  const [invitation, setInvitation] = state(() =>
+    new URLSearchParams(location.hash.slice(1)).get("invite_token"),
+  );
   const [local, setLocal] = state<Bar>(load),
     [cloud, setCloud] = state<Bar | null>(null),
+    [signedIn, setSignedIn] = state(false),
     [rev, setRev] = state(0),
     [dirty, setDirty] = state(false),
     [busy, setBusy] = state(false),
@@ -108,15 +109,25 @@ function App() {
     [checks, C] = state<string[]>([]),
     [toast, notify] = state("");
   const modal = useRef<HTMLDialogElement>(null);
+  const operationPending = useRef(false);
   const bar = cloud || local,
     { stock, list } = bar,
     person = bar.people[profile];
-  function update(patch: Partial<Bar>) {
-    if (busy) {
-      notify("Wait for sync to finish");
+  async function runOperation(action: () => Promise<void>) {
+    if (operationPending.current) {
+      notify("Wait for the current operation to finish.");
       return;
     }
-    const next = { ...bar, ...patch };
+    operationPending.current = true;
+    setBusy(true);
+    try {
+      await action();
+    } finally {
+      operationPending.current = false;
+      setBusy(false);
+    }
+  }
+  function replaceCabinet(next: Bar, success?: string) {
     if (cloud) {
       setCloud(next);
       setDirty(true);
@@ -126,18 +137,29 @@ function App() {
         localStorage.fox = JSON.stringify(next);
       } catch {
         notify("Storage unavailable. Export a backup before closing.");
+        return;
       }
     }
+    if (success) notify(success);
   }
-  function edit(patch: Partial<Profile>) {
-    update({
-      people: bar.people.map((p, i) =>
-        i === profile ? { ...p, ...patch } : p,
-      ),
-    });
+  function update(patch: Partial<Bar>, success?: string) {
+    if (operationPending.current) {
+      notify("Wait for the current operation to finish.");
+      return;
+    }
+    replaceCabinet({ ...bar, ...patch }, success);
+  }
+  function edit(patch: Partial<Profile>, success?: string) {
+    update(
+      {
+        people: bar.people.map((p, i) =>
+          i === profile ? { ...p, ...patch } : p,
+        ),
+      },
+      success,
+    );
   }
   async function sync(save = false) {
-    setBusy(true);
     msg("");
     try {
       const r = await fetch(
@@ -157,9 +179,10 @@ function App() {
       if (!r.ok) throw Error("Check Identity, BAR_EMAILS and database setup.");
       const data = await r.json();
       if (!save) {
-        if (data.data && !valid(data.data)) throw Error("Invalid shared data");
-        setCloud(data.data || local);
-        switchTo(0);
+        if (data.data !== null && !valid(data.data))
+          throw Error("Invalid shared data");
+        setCloud(data.data ?? local);
+        if (!cloud) switchTo(0);
       }
       setRev(data.rev);
       setDirty(!save && !data.data);
@@ -172,8 +195,45 @@ function App() {
       );
     } catch (e) {
       msg(String(e));
-    } finally {
-      setBusy(false);
+    }
+  }
+  async function signIn(values: FormData) {
+    const password = String(values.get("password"));
+    let email = String(values.get("email") || "");
+    if (invitation) {
+      try {
+        const member = await acceptInvite(invitation, password);
+        email = member.email ?? "";
+        setInvitation(null);
+        history.replaceState(null, "", location.pathname + location.search);
+      } catch {
+        msg("Could not accept the invitation. Check the link and try again.");
+        return;
+      }
+    }
+    try {
+      if (!email) throw Error("Missing email");
+      await login(email, password);
+    } catch {
+      msg(
+        invitation
+          ? "Invitation accepted. Sign in with your invited email and new password."
+          : "Sign-in failed. Check your email and password.",
+      );
+      return;
+    }
+    setSignedIn(true);
+    await sync();
+  }
+  async function signOut() {
+    try {
+      await logout();
+      setSignedIn(false);
+      setCloud(null);
+      setDirty(false);
+      msg("Signed out");
+    } catch {
+      msg("Could not sign out. Try again.");
     }
   }
   useEffect(() => {
@@ -182,11 +242,13 @@ function App() {
       location.protocol === "https:" &&
       !invitation
     )
-      getUser()
-        .then((u) => {
-          if (u) sync();
-        })
-        .catch(() => {});
+      void runOperation(async () => {
+        const member = await getUser().catch(() => null);
+        if (member) {
+          setSignedIn(true);
+          await sync();
+        }
+      });
   }, []);
   useEffect(() => {
     if (!dirty) return;
@@ -224,8 +286,7 @@ function App() {
     window.scrollTo(0, 0);
   }
   function add(items: string[]) {
-    update({ list: unique([...list, ...items]) });
-    notify("Shopping list updated");
+    update({ list: unique([...list, ...items]) }, "Shopping list updated");
   }
   function stockItem(k: string) {
     update({ stock: toggle(stock, k), list: list.filter((a) => a !== k) });
@@ -770,10 +831,12 @@ function App() {
                 />
                 <button
                   className="gold"
-                  onClick={() => {
-                    edit({ history: unique([d.name, ...person.history]) });
-                    notify("Saved to Recent");
-                  }}
+                  onClick={() =>
+                    edit(
+                      { history: unique([d.name, ...person.history]) },
+                      "Saved to Recent",
+                    )
+                  }
                 >
                   I made this <Check size={16} />
                 </button>
@@ -798,12 +861,15 @@ function App() {
               <label>
                 Profile name
                 <input
-                  key={profile}
+                  key={`${cloud ? "shared" : "local"}-${profile}-${person.name}`}
                   defaultValue={person.name}
+                  disabled={busy}
                   maxLength={25}
-                  onBlur={(e) =>
-                    edit({ name: e.target.value.trim() || person.name })
-                  }
+                  onBlur={(e) => {
+                    const name = e.currentTarget.value.trim() || person.name;
+                    e.currentTarget.value = name;
+                    if (name !== person.name) edit({ name });
+                  }}
                 />
               </label>
               <h3>Cabinet backup</h3>
@@ -825,60 +891,60 @@ function App() {
                     hidden
                     type="file"
                     accept=".json"
-                    onChange={async (e) => {
-                      const file = e.target.files?.[0];
+                    disabled={busy}
+                    onChange={(e) => {
+                      const file = e.currentTarget.files?.[0];
+                      e.currentTarget.value = "";
                       if (!file) return;
-                      try {
-                        const x = JSON.parse(await file.text());
-                        if (!valid(x)) throw Error();
-                        if (
-                          confirm(
-                            "Replace this cabinet and both profiles with the backup?",
+                      void runOperation(async () => {
+                        try {
+                          const backup = JSON.parse(await file.text());
+                          if (!valid(backup)) throw Error();
+                          if (
+                            confirm(
+                              "Replace this cabinet and both profiles with the backup?",
+                            )
                           )
-                        ) {
-                          update(x);
-                          notify("Backup restored");
+                            replaceCabinet(backup, "Backup restored");
+                        } catch {
+                          notify("Invalid backup");
                         }
-                      } catch {
-                        notify("Invalid backup");
-                      }
-                      e.target.value = "";
+                      });
                     }}
                   />
                 </label>
               </div>
               <h3>Shared bar</h3>
-              {cloud ? (
+              {signedIn ? (
                 <>
                   <p>
-                    Both members can see both profiles. Save before switching
-                    devices.
+                    {cloud
+                      ? "Both members can see both profiles. Save before switching devices."
+                      : "Signed in. You are using this device’s cabinet until the shared cabinet loads."}
                   </p>
                   <div className="filters">
+                    {cloud && (
+                      <button
+                        disabled={busy || !dirty}
+                        onClick={() => runOperation(() => sync(true))}
+                      >
+                        Save changes
+                      </button>
+                    )}
                     <button
-                      disabled={busy || !dirty}
-                      onClick={() => sync(true)}
+                      disabled={busy}
+                      onClick={() => {
+                        if (!dirty || confirm("Discard unsaved changes?"))
+                          void runOperation(() => sync());
+                      }}
                     >
-                      Save changes
+                      {cloud ? "Refresh" : "Retry shared cabinet"}
                     </button>
                     <button
                       disabled={busy}
                       onClick={() => {
                         if (!dirty || confirm("Discard unsaved changes?"))
-                          sync();
-                      }}
-                    >
-                      Refresh
-                    </button>
-                    <button
-                      disabled={busy}
-                      onClick={async () => {
-                        if (!dirty || confirm("Discard unsaved changes?")) {
-                          await logout();
-                          setCloud(null);
-                          setDirty(false);
-                          msg("Signed out");
-                        }
+                          void runOperation(signOut);
                       }}
                     >
                       Sign out
@@ -893,25 +959,10 @@ function App() {
                 </p>
               ) : (
                 <form
-                  onSubmit={async (e) => {
+                  onSubmit={(e) => {
                     e.preventDefault();
                     const values = new FormData(e.currentTarget);
-                    setBusy(true);
-                    try {
-                      const password = String(values.get("password"));
-                      if (invitation) {
-                        await acceptInvite(invitation, password);
-                        invitation = null;
-                        history.replaceState(null, "", "/");
-                      } else await login(String(values.get("email")), password);
-                      await sync();
-                    } catch {
-                      msg(
-                        "Sign-in failed. Check your invitation and Netlify setup.",
-                      );
-                    } finally {
-                      setBusy(false);
-                    }
+                    void runOperation(() => signIn(values));
                   }}
                 >
                   <p>

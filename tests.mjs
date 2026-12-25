@@ -39,3 +39,30 @@ test("restore validation", () => {
   assert.ok(!valid({ people: [] }));
   assert.ok(!valid({ ...seed, stock: [2] }));
 });
+test("notes and ratings must be dictionaries with valid entries", () => {
+  const withProfile = (patch) => ({
+    ...seed,
+    people: [{ ...seed.people[0], ...patch }, seed.people[1]],
+  });
+  assert.ok(
+    valid(
+      withProfile({
+        notes: { Manhattan: "More ice" },
+        ratings: { Manhattan: 5, Negroni: 1 },
+      }),
+    ),
+  );
+  for (const field of ["notes", "ratings"]) {
+    for (const value of [null, [], ["a"], false, true, 1, "abc"]) {
+      assert.equal(
+        valid(withProfile({ [field]: value })),
+        false,
+        field + " = " + JSON.stringify(value),
+      );
+    }
+  }
+  assert.equal(valid(withProfile({ notes: { Manhattan: 3 } })), false);
+  for (const value of [0, 6, 1.5, "3"]) {
+    assert.equal(valid(withProfile({ ratings: { Manhattan: value } })), false);
+  }
+});
