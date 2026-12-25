@@ -66,3 +66,127 @@ test("notes and ratings must be dictionaries with valid entries", () => {
     assert.equal(valid(withProfile({ ratings: { Manhattan: value } })), false);
   }
 });
+import { recipe, parseDraft } from "./src/import.ts";
+import { extract } from "./netlify/functions/scan.ts";
+const sample = {
+  name: "Test sour",
+  servings: 2,
+  items: [{ q: 3, unit: "oz", name: "bourbon" }],
+  steps: ["Shake."],
+};
+test("review and scale a two-serving import", () => {
+  const item = recipe(parseDraft(sample), drinks);
+  assert.equal(amount(item.items[0], 2, true), "3 oz");
+  assert.deepEqual(missing(item, seed.stock), []);
+  assert.ok(valid({ ...seed, imports: [item] }));
+  assert.throws(() => recipe({ ...sample, servings: null }, drinks));
+  assert.throws(() =>
+    recipe(
+      { ...sample, items: [{ q: null, name: "Gin", unit: "ml" }] },
+      drinks,
+    ),
+  );
+  assert.throws(() => recipe({ ...sample, name: "manhattan" }, drinks));
+});
+test("router request and invalid output handling", async () => {
+  const photo = "data:image/jpeg;base64,/9j/AA==";
+  const fake = async (url, opts) => {
+    assert.equal(url, "https://api.router.tetrate.ai/v1/chat/completions");
+    const data = JSON.parse(opts.body);
+    assert.equal(data.messages[1].content[1].image_url.url, photo);
+    assert.equal(opts.headers.Authorization, "Bearer test");
+    return Response.json({
+      choices: [{ message: { content: JSON.stringify(sample) } }],
+    });
+  };
+  assert.deepEqual(
+    await (await extract(photo, "test", "test-model", fake)).json(),
+    parseDraft(sample),
+  );
+  assert.equal(
+    (await extract(photo, "test", "test-model", async () => Response.json({})))
+      .status,
+    422,
+  );
+});
+
+test("imported drafts reject unusable structure and leave uncertain amounts and units for review", () => {
+  for (const invalid of [
+    null,
+    { items: [null] },
+    { items: [{}] },
+    { items: Array(31).fill({ name: "Gin" }) },
+  ])
+    assert.throws(() => parseDraft(invalid));
+  const draft = parseDraft({
+    ...sample,
+    items: [{ name: "Lemon", q: -1, unit: "mystery" }],
+  });
+  assert.deepEqual(draft.items, [{ name: "Lemon", q: null, unit: "" }]);
+  assert.throws(() => recipe(draft, drinks));
+  const converted = recipe(
+    parseDraft({ ...sample, items: [{ name: "Bourbon", q: 9, unit: "cl" }] }),
+    drinks,
+  );
+  assert.equal(amount(converted.items[0], 1, false), "45 ml");
+});
+
+test("device backup restores legacy names to persistent recipe IDs without losing a profile", async () => {
+  const { restoreDevice } = await import("./src/model.ts");
+  const old = structuredClone(seed);
+  delete old.imports;
+  old.people[0].history = ["Old Fashioned"];
+  old.people[1].notes = {
+    "Old Fashioned": "A note",
+    "Old special": "Keep this",
+  };
+  const restored = restoreDevice(old);
+  assert.deepEqual(restored.people[0].history, ["drink-001"]);
+  assert.deepEqual(restored.people[1].notes, {
+    "drink-001": "A note",
+    "legacy-Old special": "Keep this",
+  });
+  assert.deepEqual(restoreDevice(restored), restored);
+  assert.equal(new Set(drinks.map((d) => d.id)).size, drinks.length);
+});
+
+test("service worker only handles uncredentialed, same-origin public asset requests", async () => {
+  const { readFileSync } = await import("node:fs");
+  const { runInNewContext } = await import("node:vm");
+  const origin = "https://cabinet.test";
+  const listeners = {};
+  runInNewContext(readFileSync("public/sw.js", "utf8"), {
+    URL,
+    location: { origin },
+    FILES: ["/", "/fox.svg"],
+    self: {
+      addEventListener(name, listener) {
+        listeners[name] = listener;
+      },
+    },
+    caches: { match: async () => new Response("asset") },
+  });
+  function handled(path, init) {
+    let matched = false;
+    listeners.fetch({
+      request: new Request(new URL(path, origin), init),
+      respondWith() {
+        matched = true;
+      },
+    });
+    return matched;
+  }
+  assert.ok(handled("/fox.svg"));
+  for (const path of [
+    "/.netlify/functions/bar",
+    "/.netlify/functions/scan",
+    "/?code=sample",
+    "https://tenant.test/",
+  ])
+    assert.equal(handled(path), false);
+  assert.equal(
+    handled("/", { headers: { authorization: "Bearer fixture" } }),
+    false,
+  );
+  assert.equal(handled("/", { method: "POST" }), false);
+});

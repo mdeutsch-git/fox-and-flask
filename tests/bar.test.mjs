@@ -1,82 +1,353 @@
-import test from "node:test";
+import { test, before, after, beforeEach } from "node:test";
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
 import { getDatabase } from "@netlify/database";
-import handle from "../netlify/functions/bar.ts";
-import { seed } from "../src/model.ts";
+import { PGlite } from "@electric-sql/pglite";
+import { exportJWK, generateKeyPair, SignJWT } from "jose";
+import bar from "../netlify/functions/bar.ts";
+import scan from "../netlify/functions/scan.ts";
+import { profile, seed } from "../src/model.ts";
+import { parseDraft, recipe } from "../src/import.ts";
+import { migrate, preview } from "../scripts/migrate.mjs";
 
-test("the cabinet handler distinguishes client errors, stale saves and outages", async (t) => {
-  // Exercise the real handler, origin check and SQL adapter with a disposable row.
-  const origin = "https://cabinet.test";
-  const identity = { user: { email: "member@example.test" } };
-  const previousEnv = process.env;
-  process.env = {
-    ...previousEnv,
-    BAR_EMAILS: identity.user.email,
-    NETLIFY_DB_URL: "postgres://fixture.invalid/test",
-    NETLIFY_DB_DRIVER: "server",
-  };
-  t.after(() => {
-    process.env = previousEnv;
+const origin = "https://cabinet.test",
+  issuer = "https://tenant.test/",
+  audience = origin + "/api",
+  clientId = "spa",
+  ns = origin + "/claims";
+const env = {
+  AUTH0_ISSUER: issuer,
+  AUTH0_AUDIENCE: audience,
+  AUTH0_CLIENT_ID: clientId,
+  AUTH0_CLAIM_NAMESPACE: ns,
+  BAR_EMAILS: " FIRST@example.test, second@example.test ",
+  BAR_SYNC: "yes",
+  NETLIFY_DB_URL: "postgres://fixture.invalid/test",
+  NETLIFY_DB_DRIVER: "server",
+  SCAN_DAILY_LIMIT: "2",
+  TETRATE_API_KEY: "fixture",
+  TETRATE_MODEL: "fixture",
+};
+const input = {
+  name: "Two sours",
+  servings: 2,
+  items: [
+    ["Bourbon", 90],
+    ["Lemon", 40],
+    ["Simple syrup", 30],
+  ].map(([name, q]) => ({ name, q, unit: "ml" })),
+  steps: ["Shake."],
+};
+const photo =
+  "data:image/jpeg;base64," +
+  Buffer.from([255, 216, 255, 224, 255, 217]).toString("base64");
+const db = new PGlite();
+const key = await generateKeyPair("RS256");
+async function token(claims = {}, signer = key.privateKey) {
+  return new SignJWT({
+    iss: issuer,
+    sub: "email|one",
+    aud: [audience, issuer + "userinfo"],
+    azp: clientId,
+    exp: Math.floor(Date.now() / 1000) + 300,
+    [ns + "/email"]: " First@Example.test ",
+    [ns + "/email_verified"]: true,
+    ...claims,
+  })
+    .setProtectedHeader({ kid: "test", alg: "RS256" })
+    .sign(signer);
+}
+const first = await token(),
+  second = await token({
+    sub: "email|two",
+    [ns + "/email"]: "second@example.test",
   });
-  globalThis.netlifyIdentityContext = identity;
-  t.after(() => {
-    delete globalThis.netlifyIdentityContext;
-  });
-  let row = { data: null, rev: 0 };
-  let queries = 0;
-  let unavailable = false;
+let calls, queries, unavailable, timeout;
+before(async (t) => {
+  process.env = { ...process.env, ...env };
+  await db.exec(await readFile("db/schema.sql", "utf8"));
   const pool = getDatabase().pool;
-  t.after(() => pool.end());
   t.mock.method(
     Object.getPrototypeOf(pool),
     "query",
     async ({ text }, params) => {
       queries++;
-      if (unavailable) throw Error("Database unavailable");
-      if (text.startsWith("SELECT")) return { rows: [row] };
-      if (text.startsWith("UPDATE") && params[1] === row.rev) {
-        row = { data: JSON.parse(params[0]), rev: row.rev + 1 };
-        return { rows: [{ rev: row.rev }] };
-      }
-      return { rows: [] };
+      if (unavailable && text.includes(unavailable))
+        throw Error("Database unavailable");
+      return db.query(text, params);
     },
   );
-  const request = (method, body, headers = { origin }) =>
-    handle(
-      new Request(origin + "/.netlify/functions/bar", {
-        method,
-        headers,
-        body,
-      }),
+  const jwk = await exportJWK(key.publicKey);
+  t.mock.method(globalThis, "fetch", async (url, options) => {
+    if (String(url) === issuer + ".well-known/jwks.json")
+      return Response.json({ keys: [{ ...jwk, kid: "test", alg: "RS256" }] });
+    calls++;
+    assert.equal(url, "https://api.router.tetrate.ai/v1/chat/completions");
+    if (timeout) throw Error("timeout");
+    assert.equal(
+      JSON.parse(options.body).messages[1].content[1].image_url.url,
+      photo,
     );
-  const save = JSON.stringify({ data: seed, rev: 0 });
-  for (const headers of [{}, { origin: "https://elsewhere.test" }]) {
-    assert.equal((await request("PUT", save, headers)).status, 403);
+    return Response.json({
+      choices: [{ message: { content: JSON.stringify(input) } }],
+    });
+  });
+});
+after(() => db.close());
+beforeEach(async () => {
+  Object.assign(process.env, env);
+  calls = queries = 0;
+  unavailable = timeout = false;
+  await db.exec(
+    "TRUNCATE fox_members, fox_cabinet, fox_legacy_import CASCADE; INSERT INTO fox_cabinet(id) VALUES(1)",
+  );
+});
+function request(
+  handler,
+  bearer,
+  method,
+  body,
+  headers = { origin },
+  suffix = "",
+) {
+  return handler(
+    new Request(origin + "/.netlify/functions/" + handler.name + suffix, {
+      method,
+      body,
+      headers: {
+        ...headers,
+        ...(bearer ? { authorization: "Bearer " + bearer } : {}),
+      },
+    }),
+  );
+}
+const read = async (t) => (await request(bar, t, "GET")).json();
+const member = async (t) =>
+  (await request(bar, t, "GET", undefined, {}, "?membership")).json();
+const put = (t, scope, data, rev = 0) =>
+  request(bar, t, "PUT", JSON.stringify({ scope, data, rev }));
+const upload = (t, data = photo) => request(scan, t, "POST", data);
+
+test("both endpoints require signed, unexpired API access tokens from the configured SPA", async () => {
+  for (const bad of [
+    null,
+    "invalid",
+    await token({}, (await generateKeyPair("RS256")).privateKey),
+    await token({ exp: 1 }),
+    await token({ exp: undefined }),
+    await token({ sub: "" }),
+    await token({ iss: origin }),
+    await token({ aud: clientId }),
+    await token({ aud: "other-api" }),
+    await token({ azp: "other-client" }),
+  ]) {
+    for (const response of [
+      await request(bar, bad, "GET"),
+      await upload(bad),
+    ]) {
+      assert.equal(response.status, 401);
+      assert.match(response.headers.get("Cache-Control"), /no-store/);
+    }
   }
-  for (const body of [
+  assert.equal(queries, 0);
+  assert.equal(calls, 0);
+});
+
+test("unverified or revoked users, wrong origins and changed bindings cannot access data or pay for scans", async () => {
+  for (const bad of [
+    await token({ [ns + "/email_verified"]: "true" }),
+    await token({ [ns + "/email_verified"]: false }),
+    await token({ [ns + "/email"]: "outside@example.test" }),
+    await token({ [ns + "/email"]: undefined }),
+  ]) {
+    assert.equal((await request(bar, bad, "GET")).status, 403);
+    assert.equal((await upload(bad)).status, 403);
+  }
+  for (const headers of [{}, { origin: "https://elsewhere.test" }]) {
+    assert.equal((await request(bar, first, "PUT", "{}", headers)).status, 403);
+    assert.equal(
+      (await request(scan, first, "POST", photo, headers)).status,
+      403,
+    );
+  }
+  assert.equal(queries, 0);
+  assert.equal((await member(first)).email, "first@example.test");
+  for (const collision of [
+    await token({ sub: "email|another" }),
+    await token({ [ns + "/email"]: "second@example.test" }),
+  ]) {
+    assert.equal((await request(bar, collision, "GET")).status, 403);
+    assert.equal((await upload(collision)).status, 403);
+  }
+  process.env.BAR_EMAILS = "second@example.test";
+  assert.equal((await request(bar, first, "GET")).status, 403);
+  assert.equal((await upload(first)).status, 403);
+  assert.equal(calls, 0);
+});
+
+test("malformed, oversized and forged ownership updates fail before querying PostgreSQL", async () => {
+  const record = { scope: "personal", rev: 0, data: profile("Alex") };
+  for (const value of [
     "{",
     "null",
     "[]",
     "42",
     "{}",
-    JSON.stringify({ data: seed, rev: "0" }),
+    JSON.stringify({ data: seed, rev: 0 }),
+    JSON.stringify({ ...record, rev: "0" }),
+    JSON.stringify({ ...record, owner: "other" }),
+    JSON.stringify({ ...record, data: { ...record.data, ratings: [] } }),
+    JSON.stringify({ ...record, data: { ...record.data, member_id: "other" } }),
+    JSON.stringify({ ...record, scope: "cabinet", data: seed }),
   ]) {
-    assert.equal((await request("PUT", body)).status, 400);
+    assert.equal((await request(bar, first, "PUT", value)).status, 400);
   }
-  const invalid = structuredClone(seed);
-  invalid.people[0].notes = true;
   assert.equal(
-    (await request("PUT", JSON.stringify({ data: invalid, rev: 0 }))).status,
+    (await request(bar, first, "PUT", "é".repeat(125001))).status,
+    413,
+  );
+  assert.equal(queries, 0);
+  unavailable = "fox_members";
+  assert.equal((await request(bar, first, "GET")).status, 503);
+  assert.equal((await upload(first)).status, 503);
+  assert.equal(calls, 0);
+});
+
+test("two members share reviewed imports but read and update only their own records with independent revisions", async () => {
+  const empty = await read(first);
+  assert.deepEqual(empty.cabinet, {
+    rev: 0,
+    data: { stock: [], list: [], imports: [] },
+  });
+  const draft = await (await upload(first)).json();
+  const drink = recipe(draft, []);
+  assert.deepEqual(
+    drink.items.map((i) => i.q),
+    [45, 20, 15],
+  );
+  const cabinet = { stock: ["Bourbon"], list: ["Lemon"], imports: [drink] };
+  const personal = {
+    ...profile("Alex"),
+    fav: [drink.id],
+    ratings: { [drink.id]: 5 },
+    notes: { [drink.id]: "personal" },
+    history: [drink.id],
+  };
+  const results = await Promise.all([
+    put(first, "cabinet", cabinet),
+    put(second, "cabinet", cabinet),
+  ]);
+  assert.deepEqual(results.map((r) => r.status).sort(), [200, 409]);
+  assert.equal((await put(first, "personal", personal)).status, 200);
+  assert.equal((await put(first, "personal", profile("Other"))).status, 409);
+  assert.deepEqual(await read(second), {
+    cabinet: { data: cabinet, rev: 1 },
+    personal: { data: profile("Member"), rev: 0 },
+  });
+  assert.equal((await put(second, "personal", profile("Sam"))).status, 200);
+  assert.deepEqual((await read(first)).personal, { data: personal, rev: 1 });
+  assert.equal(
+    (
+      await put(
+        second,
+        "cabinet",
+        { ...cabinet, imports: [{ ...drink, people: [] }] },
+        1,
+      )
+    ).status,
     400,
   );
-  assert.equal((await request("PUT", " ".repeat(250001))).status, 413);
-  assert.equal(queries, 0);
-  assert.deepEqual(await (await request("GET")).json(), { data: null, rev: 0 });
-  assert.equal((await request("PUT", save)).status, 200);
-  assert.equal((await request("PUT", save)).status, 409);
-  assert.deepEqual(await (await request("GET")).json(), { data: seed, rev: 1 });
-  unavailable = true;
-  assert.equal((await request("GET")).status, 503);
-  delete globalThis.netlifyIdentityContext;
-  assert.equal((await request("GET")).status, 403);
+});
+
+test("concurrent scan reservations enforce a per-member UTC cap with sync disabled", async () => {
+  process.env.BAR_SYNC = "no";
+  assert.equal((await member(first)).sync, false);
+  assert.equal((await request(bar, first, "GET")).status, 403);
+  assert.equal((await put(first, "personal", profile("Alex"))).status, 403);
+  const responses = await Promise.all(
+    Array.from({ length: 8 }, () => upload(first)),
+  );
+  assert.equal(responses.filter((r) => r.status === 200).length, 2);
+  assert.equal(
+    responses.filter(
+      (r) => r.status === 429 && Number(r.headers.get("retry-after")) > 0,
+    ).length,
+    6,
+  );
+  assert.equal(calls, 2);
+  assert.deepEqual(await (await upload(second)).json(), parseDraft(input));
+  assert.equal(calls, 3);
+  await db.exec("UPDATE fox_scan_usage SET day=day-1");
+  assert.equal((await upload(first)).status, 200);
+});
+
+test("invalid images, disabled limits and accounting outages never reach the router, timeouts are not replayed", async () => {
+  for (const body of ["wrong", "data:image/jpeg;base64,/9j/AA=="])
+    assert.equal((await upload(first, body)).status, 400);
+  assert.equal((await upload(first, " ".repeat(2900001))).status, 413);
+  assert.equal(
+    (
+      await request(scan, first, "POST", photo, {
+        origin,
+        "Content-Length": "2900001",
+      })
+    ).status,
+    413,
+  );
+  for (const value of ["0", "2.5", "", "abc"]) {
+    process.env.SCAN_DAILY_LIMIT = value;
+    assert.equal((await upload(first)).status, 503);
+  }
+  process.env.SCAN_DAILY_LIMIT = "1";
+  unavailable = "fox_scan_usage";
+  assert.equal((await upload(first)).status, 503);
+  assert.equal(calls, 0);
+  unavailable = false;
+  timeout = true;
+  assert.equal((await upload(first)).status, 502);
+  assert.equal((await upload(first)).status, 429);
+  assert.equal(calls, 1);
+});
+
+test("explicit legacy mapping, dry run, rollback, idempotency and restore preserve counts and ownership", async () => {
+  const one = await member(first),
+    two = await member(second);
+  const { id, ...legacy } = recipe(parseDraft(input), []);
+  const backup = {
+    stock: ["Gin"],
+    list: ["Mint"],
+    imports: [legacy],
+    people: [
+      {
+        ...profile("Host"),
+        notes: { "Two sours": "private" },
+        fav: ["Old Fashioned"],
+      },
+      {
+        ...profile("Guest"),
+        history: ["Two sours"],
+        ratings: { "Old Fashioned": 4 },
+      },
+    ],
+  };
+  assert.equal(preview(backup).profiles[0].notes, 1);
+  await assert.rejects(migrate(db, backup, [one.id, one.id]));
+  await assert.rejects(migrate(db, backup, [one.id, crypto.randomUUID()]));
+  assert.equal((await read(first)).personal.rev, 0);
+  assert.equal(await migrate(db, backup, [two.id, one.id]), "Imported");
+  const restored = await read(first),
+    other = await read(second);
+  assert.deepEqual(restored.personal.data.history, [
+    restored.cabinet.data.imports[0].id,
+  ]);
+  assert.deepEqual(restored.personal.data.ratings, { "drink-001": 4 });
+  assert.deepEqual(restored.personal.data.notes, {});
+  assert.deepEqual(other.personal.data.fav, ["drink-001"]);
+  assert.equal(
+    other.personal.data.notes[other.cabinet.data.imports[0].id],
+    "private",
+  );
+  assert.equal(await migrate(db, backup, [two.id, one.id]), "Already imported");
+  await assert.rejects(migrate(db, backup, [one.id, two.id]));
+  assert.deepEqual(await read(first), restored);
 });

@@ -25,6 +25,8 @@ self.addEventListener("fetch", (e) => {
   const u = new URL(e.request.url);
   if (
     u.origin === location.origin &&
+    !u.search &&
+    !e.request.headers.has("authorization") &&
     FILES.includes(u.pathname) &&
     e.request.method === "GET"
   )

@@ -1,61 +1,66 @@
-import { getUser, verifyRequestOrigin } from "@netlify/identity";
-import { getDatabase } from "@netlify/database";
-import { type Bar, valid } from "../../src/model.ts";
+import { membership, verify } from "../lib/auth.ts";
+import { failure, readLimited, reply, unavailable } from "../lib/http.ts";
+import { validCabinet, validProfile, exact } from "../../src/model.ts";
 
-const reply = (x: unknown, status = 200) =>
-  Response.json(x, {
-    status,
-    headers: { "Cache-Control": "private, no-store" },
-  });
-
-async function readUpdate(
-  request: Request,
-): Promise<Response | { data: Bar; rev: number }> {
-  const body = await request.text();
-  if (body.length > 250000) return reply({}, 413);
+async function readUpdate(request: Request) {
+  const body = await readLimited(request, 250000);
+  if (body instanceof Response) return body;
   try {
-    const update = JSON.parse(body);
-    if (valid(update?.data) && Number.isInteger(update.rev))
-      return { data: update.data, rev: update.rev };
-  } catch (error) {
-    if (!(error instanceof SyntaxError)) throw error;
-  }
-  return reply({}, 400);
+    const update: unknown = JSON.parse(body);
+    if (
+      exact(update, ["scope", "rev", "data"]) &&
+      typeof update.rev === "number" &&
+      Number.isSafeInteger(update.rev) &&
+      update.rev >= 0 &&
+      update.rev < 2147483647 &&
+      ((update.scope === "cabinet" && validCabinet(update.data)) ||
+        (update.scope === "personal" && validProfile(update.data, true)))
+    )
+      return update;
+  } catch {}
+  return failure(400, "Invalid cabinet update.");
 }
 
-export default async function (request: Request) {
-  if (request.method !== "GET" && request.method !== "PUT")
-    return reply({}, 405);
-  if (request.method === "PUT") {
-    try {
-      verifyRequestOrigin(request);
-    } catch {
-      return reply({}, 403);
-    }
-  }
+export default async function bar(request: Request) {
+  if (!["GET", "PUT"].includes(request.method)) return reply({}, 405);
+  const identity = await verify(request);
+  if (identity instanceof Response) return identity;
+  const update = request.method === "PUT" ? await readUpdate(request) : null;
+  if (update instanceof Response) return update;
   try {
-    const user = await getUser();
-    const allowed = (process.env.BAR_EMAILS || "")
-      .toLowerCase()
-      .split(",")
-      .map((s) => s.trim())
-      .filter(Boolean);
-    if (!user?.email || !allowed.includes(user.email.toLowerCase()))
-      return reply({}, 403);
-    const update = request.method === "PUT" ? await readUpdate(request) : null;
-    if (update instanceof Response) return update;
-    const { sql } = getDatabase();
-    await sql`CREATE TABLE IF NOT EXISTS fox_household(id integer PRIMARY KEY, rev integer NOT NULL, data jsonb)`;
-    await sql`INSERT INTO fox_household VALUES(1,0,null) ON CONFLICT DO NOTHING`;
-    if (!update)
-      return reply(
-        (await sql`SELECT rev,data FROM fox_household WHERE id=1`)[0],
-      );
-    const { data, rev } = update;
+    const member = await membership(identity);
+    if (member instanceof Response) return member;
+    const { sql, id } = member;
+    const sync = process.env.BAR_SYNC === "yes";
+    if (!update && new URL(request.url).search === "?membership")
+      return reply({ email: identity.email, id, sync });
+    if (!sync) return failure(403, "Cabinet sync is disabled.");
+    if (!update) {
+      const [row] = await sql`SELECT c.data AS cabinet, c.rev AS cabinet_rev,
+        p.data AS personal, p.rev AS personal_rev FROM fox_cabinet c
+        CROSS JOIN fox_personal p WHERE c.id=1 AND p.member_id=${id}`;
+      if (
+        !row ||
+        !validCabinet(row.cabinet) ||
+        !validProfile(row.personal, true)
+      )
+        return unavailable();
+      return reply({
+        cabinet: { data: row.cabinet, rev: row.cabinet_rev },
+        personal: { data: row.personal, rev: row.personal_rev },
+      });
+    }
+    const value = JSON.stringify(update.data);
     const rows =
-      await sql`UPDATE fox_household SET rev=rev+1,data=${JSON.stringify(data)}::jsonb WHERE id=1 AND rev=${rev} RETURNING rev`;
-    return rows.length ? reply(rows[0]) : reply({}, 409);
+      update.scope === "cabinet"
+        ? await sql`UPDATE fox_cabinet SET rev=rev+1,data=${value}::jsonb
+          WHERE id=1 AND rev=${update.rev} RETURNING rev`
+        : await sql`UPDATE fox_personal SET rev=rev+1,data=${value}::jsonb
+          WHERE member_id=${id} AND rev=${update.rev} RETURNING rev`;
+    return rows.length
+      ? reply(rows[0])
+      : failure(409, "Another device saved changes. Review before refreshing.");
   } catch {
-    return reply({}, 503);
+    return unavailable();
   }
 }

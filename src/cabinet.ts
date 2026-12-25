@@ -1,0 +1,292 @@
+import { useEffect, useRef, useState } from "react";
+import {
+  cabinetOf,
+  exact,
+  profile,
+  restoreDevice,
+  seed,
+  validCabinet,
+  validProfile,
+  type Bar,
+  type Profile,
+} from "./model";
+import type { Session } from "./auth";
+
+const url = "/.netlify/functions/bar";
+const localKey = "fox.device.v2";
+type Member = { email: string; id: string; sync: boolean };
+type Scope = "cabinet" | "personal";
+const clean = { cabinet: false, personal: false };
+const localOnly: Bar = {
+  stock: [],
+  list: [],
+  imports: [],
+  people: [profile("Member")],
+};
+
+function load() {
+  try {
+    const stored =
+      localStorage.getItem(localKey) ?? localStorage.getItem("fox");
+    if (stored) return restoreDevice(JSON.parse(stored));
+  } catch {}
+  return seed;
+}
+
+export function useCabinet(
+  session: Session,
+  notify: (message: string) => void,
+  openPicker: () => void,
+) {
+  const [local, setLocal] = useState(load);
+  const [selected, switchTo] = useState(0);
+  const [member, setMember] = useState<Member>();
+  const [cloud, setCloud] = useState<Bar>();
+  const [rev, setRev] = useState({ cabinet: 0, personal: 0 });
+  const [changes, setChanges] = useState(clean);
+  const [busy, setBusy] = useState(false);
+  const [message, msg] = useState("");
+  const lock = useRef(false);
+  const [controller] = useState(() => new AbortController());
+  const dirty = changes.cabinet || changes.personal;
+  const bar = cloud ?? local;
+  const index = cloud ? 0 : selected;
+  const person = bar.people[index];
+
+  async function request(path: string, init: RequestInit = {}) {
+    if (!session.token) throw Error("Sign in to continue.");
+    const token = await session.token().catch(() => {
+      throw Error("Session expired. Export any edits and sign in again.");
+    });
+    controller.signal.throwIfAborted();
+    return fetch(path, {
+      ...init,
+      cache: "no-store",
+      credentials: "omit",
+      redirect: "error",
+      signal: init.signal
+        ? AbortSignal.any([controller.signal, init.signal])
+        : controller.signal,
+      headers: { ...init.headers, Authorization: "Bearer " + token },
+    });
+  }
+
+  async function run(action: () => Promise<void>) {
+    if (lock.current)
+      return notify("Wait for the current operation to finish.");
+    lock.current = true;
+    setBusy(true);
+    msg("");
+    try {
+      await action();
+    } catch (error) {
+      msg(
+        error instanceof Error ? error.message : "Unable to complete request.",
+      );
+    } finally {
+      lock.current = false;
+      setBusy(false);
+    }
+  }
+
+  function update(patch: Partial<Bar>, success?: string) {
+    if (lock.current) {
+      notify("Wait for the current operation to finish.");
+      return false;
+    }
+    const next = { ...bar, ...patch };
+    if (cloud) {
+      setCloud(next);
+      setChanges({
+        cabinet:
+          changes.cabinet || !!(patch.stock || patch.list || patch.imports),
+        personal: changes.personal || !!patch.people,
+      });
+    } else {
+      setLocal(next);
+      try {
+        localStorage.setItem(localKey, JSON.stringify(next));
+      } catch {
+        notify("Storage unavailable. Export a backup before closing.");
+        return true;
+      }
+    }
+    if (success) notify(success);
+    return true;
+  }
+  function edit(patch: Partial<Profile>, success?: string) {
+    update(
+      {
+        people: bar.people.map((p, i) =>
+          i === index ? { ...p, ...patch } : p,
+        ),
+      },
+      success,
+    );
+  }
+
+  async function checkMember() {
+    const response = await request(url + "?membership");
+    if (!response.ok)
+      throw Error(
+        response.status === 403
+          ? "This account is not approved for the household."
+          : response.status === 401
+            ? "Session expired. Sign in again."
+            : "Could not verify membership. Retry when online.",
+      );
+    const data = await response.json();
+    if (
+      !data?.id ||
+      !data.email ||
+      typeof data.sync !== "boolean" ||
+      (member && data.id !== member.id)
+    )
+      throw Error("Membership changed. Sign out and try again.");
+    return data as Member;
+  }
+  async function refresh(scan = false) {
+    const verified = await checkMember();
+    if (verified.sync) {
+      const response = await request(url);
+      if (!response.ok)
+        throw Error("Could not load the shared cabinet. Retry when online.");
+      const { cabinet, personal } = await response.json();
+      if (
+        !validCabinet(cabinet?.data) ||
+        !validProfile(personal?.data, true) ||
+        !Number.isInteger(cabinet.rev) ||
+        !Number.isInteger(personal.rev)
+      )
+        throw Error("Invalid shared data.");
+      setCloud({ ...cabinet.data, people: [personal.data] });
+      setRev({ cabinet: cabinet.rev, personal: personal.rev });
+      msg("Shared cabinet loaded.");
+    } else {
+      setCloud(localOnly);
+      msg("Sync is off. Export your session before leaving.");
+    }
+    setMember(verified);
+    setChanges(clean);
+    if (scan) openPicker();
+  }
+  function startScan() {
+    if (!session.token) return session.login?.(true);
+    return run(async () => {
+      if (!member) return refresh(true);
+      const current = await checkMember();
+      if (current.sync !== member.sync)
+        throw Error("Sync settings changed. Export edits and refresh.");
+      openPicker();
+    });
+  }
+  async function save() {
+    if (!cloud || !member?.sync) return;
+    for (const scope of ["cabinet", "personal"] as Scope[]) {
+      if (!changes[scope]) continue;
+      const response = await request(url, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          scope,
+          rev: rev[scope],
+          data: scope === "cabinet" ? cabinetOf(cloud) : person,
+        }),
+      });
+      if (response.status === 409)
+        throw Error(
+          "Newer " +
+            scope +
+            " changes on another device. Your edits are still here. Export them, refresh, then review before reapplying.",
+        );
+      if (!response.ok)
+        throw Error(
+          "Could not save " +
+            scope +
+            " changes. Export your edits before retrying.",
+        );
+      const result = await response.json();
+      if (result.rev !== rev[scope] + 1)
+        throw Error("Unexpected revision. Review changes before retrying.");
+      setRev((prev) => ({ ...prev, [scope]: result.rev }));
+      setChanges((prev) => ({ ...prev, [scope]: false }));
+    }
+    msg("Changes saved.");
+  }
+
+  const backup = member
+    ? { owner: member.id, cabinet: cabinetOf(bar), personal: person }
+    : local;
+  async function restore(file: File) {
+    if (lock.current) return;
+    lock.current = true;
+    setBusy(true);
+    let data: Partial<Bar>;
+    try {
+      const json: unknown = JSON.parse(await file.text());
+      if (member) {
+        if (
+          !exact(json, ["owner", "cabinet", "personal"]) ||
+          json.owner !== member.id ||
+          !validCabinet(json.cabinet) ||
+          !validProfile(json.personal, true)
+        )
+          throw Error();
+        data = { ...json.cabinet, people: [json.personal] };
+      } else data = restoreDevice(json);
+    } catch {
+      notify("Invalid backup");
+      return;
+    } finally {
+      lock.current = false;
+      setBusy(false);
+    }
+    if (controller.signal.aborted) return;
+    if (
+      confirm(
+        member
+          ? "Replace the cabinet and your personal data with this backup? Review before saving."
+          : "Replace this device’s cabinet and both local profiles?",
+      )
+    )
+      update(data, "Backup restored");
+  }
+  useEffect(() => {
+    if (session.token) void run(() => refresh(session.openScan));
+    return () => controller.abort();
+  }, []);
+  useEffect(() => {
+    if (!dirty) return;
+    const warn = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = true;
+    };
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [dirty]);
+
+  return {
+    bar,
+    person,
+    member,
+    index,
+    switchTo,
+    changes,
+    dirty,
+    busy,
+    message,
+    update,
+    edit,
+    backup,
+    restore,
+    request,
+    startScan,
+    refresh: () => run(() => refresh()),
+    save: () => run(save),
+    logout: () => {
+      controller.abort();
+      setChanges(clean);
+      void session.logout?.();
+    },
+  };
+}

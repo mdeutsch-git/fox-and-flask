@@ -3,13 +3,45 @@ import assert from "node:assert/strict";
 import { setTimeout as delay } from "node:timers/promises";
 import { JSDOM } from "jsdom";
 import { build } from "vite";
-import { seed } from "../src/model.ts";
+import { profile, seed } from "../src/model.ts";
 
 let bundle;
 before(async () => {
   const result = await build({
     logLevel: "silent",
-    define: { "import.meta.env.VITE_LOCAL": '""' },
+    define: {
+      "import.meta.env.VITE_LOCAL": '""',
+      "import.meta.env.VITE_AUTH0_DOMAIN": '"tenant.test"',
+      "import.meta.env.VITE_AUTH0_CLIENT_ID": '"spa"',
+      "import.meta.env.VITE_AUTH0_AUDIENCE": '"https://cabinet.test/api"',
+    },
+    plugins: [
+      {
+        name: "mock-hosted-login",
+        enforce: "pre",
+        resolveId(id) {
+          if (id === "@auth0/auth0-react") return "\0mock-auth";
+        },
+        load(id) {
+          if (id === "\0mock-auth")
+            return `
+          import {useState,useEffect,createContext,createElement,useContext} from "react";
+          const auth=createContext(null);
+          export function Auth0Provider(props) {
+            const [ready,setReady] = useState(false);
+            useEffect(()=>{
+              if(window.callback) props.onRedirectCallback(window.callback);
+              setReady(true);
+            },[]);
+            const context={...window.auth,isLoading:!ready,isAuthenticated:ready && window.auth.isAuthenticated};
+            window.provider=props;
+            return createElement(auth.Provider,{value:context},props.children);
+          }
+          export function useAuth0(){return useContext(auth);}
+        `;
+        },
+      },
+    ],
     build: { write: false },
   });
   bundle = result.output.find(
@@ -18,33 +50,44 @@ before(async () => {
 });
 
 async function until(check) {
-  for (let i = 0; i < 100; i++) {
+  for (let i = 0; i < 150; i++) {
     if (check()) return;
     await delay(10);
   }
   assert.ok(check(), "Timed out waiting for " + check.toString());
 }
 
-// Run the built app and its real Identity client with local HTTP fixtures.
 async function openCabinet(
   t,
-  { invite = false, load, rejectFirstLogin = false, previousWindow } = {},
+  {
+    signed = false,
+    callback,
+    error,
+    load,
+    device,
+    sync = true,
+    approved = true,
+    save,
+    upload,
+    online = true,
+  } = {},
 ) {
   const dom = new JSDOM('<div id="root"></div>', {
-    url: "https://cabinet.test/" + (invite ? "#invite_token=test" : ""),
+    url:
+      "https://cabinet.test/" +
+      (callback
+        ? "?code=sample&state=a"
+        : error
+          ? "?error=access_denied&state=b"
+          : ""),
     runScripts: "outside-only",
     pretendToBeVisual: true,
   });
   const w = dom.window;
   t.after(() => w.close());
-  if (previousWindow) {
-    for (const key of Object.keys(previousWindow.localStorage))
-      w.localStorage.setItem(key, previousWindow.localStorage.getItem(key));
-    for (const cookie of previousWindow.document.cookie
-      .split("; ")
-      .filter(Boolean))
-      w.document.cookie = cookie;
-  }
+  Object.defineProperty(w.crypto, "subtle", { value: crypto.subtle });
+  Object.defineProperty(w.navigator, "onLine", { value: online });
+  if (device) w.localStorage.fox = JSON.stringify(device);
   w.HTMLDialogElement.prototype.showModal = function () {
     this.open = true;
   };
@@ -53,218 +96,375 @@ async function openCabinet(
   };
   w.confirm = () => true;
   w.scrollTo = () => {};
-  const shared = structuredClone(seed);
-  shared.people[0].name = "Alex";
-  shared.people[1].name = "Sam";
-  const requests = [];
-  let loginAttempts = 0;
-  const user = { id: "fixture", email: "member@example.test" };
-  const tokens = {
-    access_token:
-      "fixture." +
-      btoa(JSON.stringify({ exp: Math.floor(Date.now() / 1000) + 3600 })) +
-      ".fixture",
-    refresh_token: "fixture",
-    expires_in: 3600,
-    token_type: "bearer",
+  const requests = [],
+    writes = [],
+    logins = [],
+    logouts = [],
+    scans = [];
+  w.callback = callback;
+  w.auth = {
+    user: { sub: "email|one" },
+    isAuthenticated: signed,
+    error,
+    loginWithRedirect: async (options) => logins.push(options),
+    getAccessTokenSilently: async () => "fixture",
+    logout: async (options) => logouts.push(options),
   };
-  w.fetch = async (url, options = {}) => {
-    const route = new URL(url, w.location).pathname.split("/").at(-1);
-    requests.push(route);
-    switch (route) {
-      case "verify":
-        return Response.json(tokens);
-      case "token":
-        return ++loginAttempts === 1 && rejectFirstLogin
-          ? Response.json({}, { status: 400 })
-          : Response.json(tokens);
-      case "user":
-        return Response.json(user);
-      case "logout":
-        return new Response(null, { status: 204 });
-      case "bar": {
-        if (!w.document.cookie.includes("nf_jwt="))
-          return Response.json({}, { status: 403 });
-        if (options.method === "PUT") return Response.json({ rev: 2 });
-        return load ? load(shared) : Response.json({ rev: 1, data: shared });
-      }
-      default:
-        throw Error("Unexpected route " + route);
+  const shared = {
+    cabinet: { rev: 1, data: { stock: [], list: [], imports: [] } },
+    personal: {
+      rev: 3,
+      data: { ...profile("Alex"), notes: { "drink-001": "private" } },
+    },
+  };
+  w.fetch = async (url, options) => {
+    assert.equal(options.headers.Authorization, "Bearer fixture");
+    assert.equal(options.cache, "no-store");
+    assert.equal(options.credentials, "omit");
+    requests.push(url.split("/").at(-1));
+    if (url.endsWith("?membership"))
+      return approved
+        ? Response.json({ email: "first@example.test", id: "one", sync })
+        : Response.json({}, { status: 403 });
+    if (url.endsWith("scan")) {
+      scans.push(options);
+      return upload(options);
     }
+    if (options.method === "PUT") {
+      const body = JSON.parse(options.body);
+      writes.push(body);
+      return save ? save(body) : Response.json({ rev: body.rev + 1 });
+    }
+    return load
+      ? load(structuredClone(shared), options.signal)
+      : Response.json(shared);
   };
   const find = (selector) => w.document.querySelector(selector);
   const button = (text) =>
     [...w.document.querySelectorAll("button")].find(
-      (el) => el.textContent.trim() === text,
+      (b) => b.textContent.trim() === text,
     );
   const name = () => find("input[maxlength]");
   const status = () => find("[role=status]")?.textContent;
   const exported = () =>
     JSON.parse(decodeURIComponent(find("a[download]").href.split(",")[1]));
-  function submit() {
-    const email = find('[name="email"]');
-    if (email) email.value = user.email;
-    find('[name="password"]').value = "example password";
-    find("form").requestSubmit();
+  async function settings() {
+    find("button.profile").click();
+    await until(() => find("a[download]") && !name().disabled);
   }
-  function restore(data) {
-    const input = find("input[type=file]");
+  async function addRecipe() {
+    button("Explore").click();
+    await until(() => button("Add recipe") && !button("Add recipe").disabled);
+    button("Add recipe").click();
+    await until(
+      () => button("Enter manually") && !button("Enter manually").disabled,
+    );
+  }
+  function changeFile(input, file) {
     Object.defineProperty(input, "files", {
       configurable: true,
-      value: [{ text: async () => JSON.stringify(data) }],
+      value: [file],
     });
     input.dispatchEvent(new w.Event("change", { bubbles: true }));
   }
+  function restore(data) {
+    changeFile(find('input[accept=".json"]'), {
+      text: async () => JSON.stringify(data),
+    });
+  }
+  async function choose() {
+    w.URL.createObjectURL = () => "blob:device";
+    w.URL.revokeObjectURL = () => {};
+    w.Image = class {
+      width = 3200;
+      height = 2400;
+      async decode() {}
+    };
+    w.HTMLCanvasElement.prototype.getContext = () => ({
+      drawImage() {},
+      fillRect() {},
+    });
+    w.HTMLCanvasElement.prototype.toDataURL = function (type) {
+      assert.deepEqual(
+        [this.width, this.height, type],
+        [1600, 1200, "image/jpeg"],
+      );
+      return "data:image/jpeg;base64,/9j/AA==";
+    };
+    changeFile(find("input[capture]"), {});
+    await until(() => button("Scan recipe"));
+  }
   w.eval(bundle);
-  await until(() => find("button.profile"));
-  if (!invite) find("button.profile").click();
-  await until(() => (find("form") || button("Sign out")) && !name().disabled);
-  return { w, find, button, name, status, exported, submit, restore, requests };
+  await until(() => find("button.profile") && w.provider && !w.location.search);
+  if (signed) await until(() => requests.length);
+  return {
+    w,
+    find,
+    button,
+    name,
+    status,
+    exported,
+    restore,
+    settings,
+    addRecipe,
+    choose,
+    requests,
+    writes,
+    logins,
+    logouts,
+    scans,
+  };
 }
 
-test("a fresh invitation authenticates the first cabinet request", async (t) => {
-  const app = await openCabinet(t, { invite: true });
-  app.submit();
-  await until(() => app.status() === "Shared cabinet loaded.");
-  assert.deepEqual(app.requests, ["verify", "user", "token", "user", "bar"]);
-  assert.equal(app.w.location.hash, "");
-  assert.equal(app.name().value, "Alex");
+test("guests must sign in before choosing photos and only the open-scan action is passed to Auth0", async (t) => {
+  const a = await openCabinet(t);
+  await a.addRecipe();
+  assert.equal(a.find("input[type=file]"), null);
+  a.button("Sign in to scan").click();
+  assert.equal(
+    JSON.stringify(a.logins),
+    JSON.stringify([
+      {
+        authorizationParams: { connection: "email" },
+        appState: { action: "open-scan" },
+      },
+    ]),
+  );
+  assert.equal(
+    a.w.provider.authorizationParams.redirect_uri,
+    "https://cabinet.test/",
+  );
+  assert.equal(a.w.provider.cacheLocation, "memory");
+  assert.equal(a.w.provider.useRefreshTokens, true);
+  assert.equal(a.requests.length, 0);
 });
 
-test("an accepted invitation can recover from a failed login", async (t) => {
-  const app = await openCabinet(t, { invite: true, rejectFirstLogin: true });
-  app.submit();
-  await until(() => app.button("Sign in") && app.status());
-  assert.match(app.status(), /invitation accepted/i);
-  assert.equal(app.w.location.hash, "");
-  assert.equal(app.requests.includes("bar"), false);
-  app.submit();
-  await until(() => app.status() === "Shared cabinet loaded.");
-  assert.equal(app.requests.filter((route) => route === "verify").length, 1);
+test("callback checks membership before the picker, keeps the photo local until confirmation and requires review", async (t) => {
+  const pending = Promise.withResolvers();
+  const a = await openCabinet(t, {
+    signed: true,
+    callback: { action: "open-scan", returnTo: "https://example.invalid/" },
+    upload: () => pending.promise,
+  });
+  await until(() => a.find("input[capture]"));
+  assert.equal(a.w.location.href, "https://cabinet.test/");
+  assert.deepEqual(a.requests, ["bar?membership", "bar"]);
+  await a.choose();
+  assert.match(a.find("dialog").textContent, /Tetrate/);
+  assert.equal(a.scans.length, 0);
+  a.button("Scan recipe").click();
+  a.button("Scan recipe").click();
+  await until(() => a.scans.length === 1);
+  pending.resolve(
+    Response.json({
+      name: "Test sour",
+      servings: 2,
+      items: [{ q: 90, name: "Bourbon", unit: "ml" }],
+      steps: ["Shake."],
+    }),
+  );
+  await until(() => a.button("Save recipe"));
+  assert.equal(a.scans.length, 1);
+  assert.equal(a.writes.length, 0);
+  a.button("Save recipe").click();
+  await until(() => a.find(".ingredient b"));
+  assert.equal(a.find(".ingredient b").textContent, "45 ml");
+  a.find(".close").click();
+  await a.settings();
+  a.button("Save changes").click();
+  await until(() => a.status() === "Changes saved.");
+  assert.deepEqual(
+    a.writes.map((x) => x.scope),
+    ["cabinet"],
+  );
+  assert.equal(a.writes[0].data.imports[0].name, "Test sour");
+  assert.equal(JSON.stringify(a.writes).includes("private"), false);
+  assert.equal(a.w.localStorage.length, 0);
 });
 
-test("profile names follow the cabinet and refresh preserves the selected person", async (t) => {
-  let revision = 0;
-  const app = await openCabinet(t, {
+test("cancelled sign-in and unapproved accounts retain guest access without redirect loops", async (t) => {
+  const a = await openCabinet(t, { error: true });
+  await until(() => a.find("[role=alert]"));
+  assert.equal(a.w.location.search, "");
+  assert.equal(a.logins.length, 0);
+  await a.settings();
+  a.button("Sign in with email").click();
+  assert.equal(a.logins.length, 1);
+  const b = await openCabinet(t, {
+    signed: true,
+    approved: false,
+    callback: { action: "open-scan" },
+  });
+  await until(() => b.find("[role=alert]"));
+  assert.equal(b.find("input[capture]"), null);
+  assert.deepEqual(b.requests, ["bar?membership"]);
+  await b.addRecipe();
+  assert.ok(b.button("Enter manually"));
+  assert.equal(b.find("input[capture]"), null);
+});
+
+test("disabled sync still verifies membership, and scan failures leave manual entry available", async (t) => {
+  const a = await openCabinet(t, {
+    signed: true,
+    sync: false,
+    callback: { action: "open-scan" },
+    upload: () =>
+      Response.json(
+        { error: "Try tomorrow" },
+        { status: 429, headers: { "Retry-After": "60" } },
+      ),
+  });
+  await until(() => a.find("input[capture]"));
+  assert.deepEqual(a.requests, ["bar?membership"]);
+  await a.choose();
+  a.button("Scan recipe").click();
+  await until(() => a.find("dialog [role=alert]"));
+  assert.match(a.find("dialog").textContent, /Try tomorrow/);
+  a.button("Enter manually").click();
+  await until(() => a.button("Save recipe"));
+  assert.equal(a.scans.length, 1);
+});
+
+test("approved sessions separate guest storage, profile changes, refresh and personal exports", async (t) => {
+  let reads = 0;
+  const a = await openCabinet(t, {
+    signed: true,
+    device: seed,
     load(data) {
-      if (++revision === 2) data.people[1].name = "Sam Lee";
-      return Response.json({ data, rev: revision });
+      if (++reads === 2) data.personal.data.name = "Sam";
+      return Response.json(data);
     },
   });
-  assert.equal(app.name().value, "Host");
-  app.submit();
-  await until(() => app.status() === "Shared cabinet loaded.");
-  assert.equal(app.name().value, "Alex");
-  app.name().focus();
-  app.name().blur();
-  await delay(0);
-  assert.equal(app.exported().people[0].name, "Alex");
-  assert.ok(app.button("Save changes").disabled);
-  app.button("Sam").click();
-  await until(() => app.name().value === "Sam");
-  app.button("Refresh").click();
-  await until(() => app.name().value === "Sam Lee" && !app.name().disabled);
-  app.name().focus();
-  app.name().value = "Jamie";
-  app.name().blur();
-  await until(() => app.exported().people[1].name === "Jamie");
-  assert.equal(app.exported().people[0].name, "Alex");
-  app.button("Sign out").click();
-  await until(() => app.button("Sign in"));
-  assert.equal(app.name().value, app.exported().people[1].name);
-  const backup = structuredClone(seed);
-  backup.people[1].name = "Taylor";
-  app.restore(backup);
-  await until(() => app.exported().people[1].name === "Taylor");
-  assert.equal(app.name().value, "Taylor");
-  const invalid = structuredClone(backup);
-  invalid.people[1].name = "Invalid";
-  invalid.people[1].ratings = [];
-  app.restore(invalid);
-  await until(() => app.find(".toast")?.textContent === "Invalid backup");
-  assert.deepEqual(app.exported(), backup);
+  await a.settings();
+  assert.equal(a.name().value, "Alex");
+  assert.equal(a.button("Guest"), undefined);
+  a.name().focus();
+  a.name().blur();
+  assert.ok(a.button("Save changes").disabled);
+  a.button("Refresh").click();
+  await until(() => a.name().value === "Sam");
+  a.name().focus();
+  a.name().value = "Jamie";
+  a.name().blur();
+  await until(() => a.exported().personal.name === "Jamie");
+  assert.equal(a.exported().people, undefined);
+  a.button("Save changes").click();
+  await until(() => a.status() === "Changes saved.");
+  assert.deepEqual(a.writes, [
+    { scope: "personal", rev: 3, data: a.exported().personal },
+  ]);
+  assert.equal(a.w.localStorage.fox, JSON.stringify(seed));
+  assert.equal(a.w.localStorage.length, 1);
+  a.restore({ ...a.exported(), owner: "other" });
+  await until(() => a.find(".toast")?.textContent === "Invalid backup");
+  a.button("Sign out").click();
+  await until(() => a.logouts.length === 1 && !a.find("a[download]"));
+  assert.equal(a.logouts[0].logoutParams.returnTo, "https://cabinet.test/");
+  await a.settings();
+  assert.deepEqual(a.exported(), seed);
+  assert.equal(a.w.document.body.textContent.includes("Jamie"), false);
 });
 
-test("a failed initial load allows retry and sign-out", async (t) => {
-  const retry = Promise.withResolvers();
-  let reads = 0;
-  const app = await openCabinet(t, {
-    load: () =>
-      ++reads === 1 ? Response.json({}, { status: 503 }) : retry.promise,
+test("conflicts retain unsaved edits and successful scopes are not replayed", async (t) => {
+  const a = await openCabinet(t, {
+    signed: true,
+    save: ({ scope, rev }) =>
+      scope === "personal"
+        ? Response.json({}, { status: 409 })
+        : Response.json({ rev: rev + 1 }),
   });
-  app.submit();
-  await until(() => app.status() && app.button("Retry shared cabinet"));
-  assert.ok(app.w.document.cookie.includes("nf_jwt="));
-  app.button("Retry shared cabinet").click();
-  await until(() => reads === 2 && app.button("Sign out").disabled);
-  retry.resolve(Response.json({}, { status: 503 }));
-  await until(() => !app.button("Sign out").disabled);
-  app.button("Sign out").click();
-  await until(() => app.button("Sign in"));
-  assert.equal(app.w.document.cookie.includes("nf_jwt="), false);
-  assert.equal(app.w.localStorage.getItem("gotrue.user"), null);
-  const reopened = await openCabinet(t, { previousWindow: app.w });
-  assert.ok(reopened.button("Sign in"));
-  assert.equal(reopened.requests.includes("bar"), false);
-});
-
-test("an existing session can retry a failed load after a reload", async (t) => {
-  const first = await openCabinet(t);
-  first.submit();
-  await until(() => first.status() === "Shared cabinet loaded.");
-  let reads = 0;
-  const reopened = await openCabinet(t, {
-    previousWindow: first.w,
-    load: (data) =>
-      ++reads === 1
-        ? Response.json({}, { status: 503 })
-        : Response.json({ data, rev: 1 }),
-  });
-  await until(
-    () =>
-      reopened.button("Retry shared cabinet") &&
-      !reopened.button("Sign out").disabled,
+  await a.settings();
+  const backup = a.exported();
+  backup.personal.name = "Recoverable";
+  backup.cabinet.stock = ["Mint"];
+  a.restore(backup);
+  await until(() => a.name().value === "Recoverable");
+  a.button("Save changes").click();
+  await until(() => a.status()?.includes("Newer personal"));
+  assert.deepEqual(a.exported(), backup);
+  a.button("Save changes").click();
+  await until(() => a.writes.length === 3);
+  assert.deepEqual(
+    a.writes.map((x) => x.scope),
+    ["cabinet", "personal", "personal"],
   );
-  reopened.button("Retry shared cabinet").click();
-  await until(() => reopened.status() === "Shared cabinet loaded.");
-  assert.equal(reopened.name().value, "Alex");
-  assert.ok(reopened.button("Sign out"));
 });
 
-test("a blocked shopping list edit preserves the warning and the original data", async (t) => {
+test("failed initial load can retry and sign-out aborts pending reads and ignores late data", async (t) => {
+  let reads = 0,
+    signal,
+    late;
   const pending = Promise.withResolvers();
-  let reads = 0;
-  const app = await openCabinet(t, {
-    load: (data) =>
-      ++reads === 1 ? Response.json({ data, rev: 1 }) : pending.promise,
+  const a = await openCabinet(t, {
+    signed: true,
+    load(data, s) {
+      if (++reads === 1) return Response.json({}, { status: 503 });
+      signal = s;
+      late = data;
+      return pending.promise;
+    },
   });
-  app.submit();
-  await until(() => app.status() === "Shared cabinet loaded.");
-  app.button("Refresh").click();
+  await a.settings();
+  a.button("Retry shared cabinet").click();
   await until(() => reads === 2);
-  app.find("button.close").click();
-  app.button("View recipe").click();
-  await until(() => app.button("Add missing to shopping list"));
-  app.button("Add missing to shopping list").click();
-  await until(() => app.find("dialog .toast"));
-  assert.match(app.find("dialog .toast").textContent, /wait/i);
-  pending.resolve(Response.json({ data: seed, rev: 1 }));
-  app.find("button.close").click();
-  app.find("button.profile").click();
-  await until(() => app.button("Refresh") && !app.button("Refresh").disabled);
-  assert.deepEqual(app.exported().list, []);
+  a.button("Sign out").click();
+  await until(() => signal.aborted);
+  pending.resolve(Response.json(late));
+  await a.settings();
+  assert.deepEqual(a.exported(), seed);
+  assert.ok(a.button("Sign in with email"));
 });
 
-test("a local storage failure keeps its warning and allows export", async (t) => {
-  const app = await openCabinet(t);
-  Object.defineProperty(app.w, "localStorage", {
+test("a blocked shopping list edit preserves the warning and original data", async (t) => {
+  const pending = Promise.withResolvers();
+  let reads = 0,
+    late;
+  const a = await openCabinet(t, {
+    signed: true,
+    load(data) {
+      late = data;
+      return ++reads === 1 ? Response.json(data) : pending.promise;
+    },
+  });
+  await a.settings();
+  a.button("Refresh").click();
+  await until(() => reads === 2);
+  a.find(".close").click();
+  a.button("View recipe").click();
+  await until(() => a.button("Add missing to shopping list"));
+  a.button("Add missing to shopping list").click();
+  await until(() => a.find("dialog .toast"));
+  assert.match(a.find("dialog .toast").textContent, /wait/i);
+  pending.resolve(Response.json(late));
+  a.find(".close").click();
+  await a.settings();
+  assert.deepEqual(a.exported().cabinet.list, []);
+});
+
+test("offline guests retain manual entry and device profiles, restore validation and storage failure recovery", async (t) => {
+  const a = await openCabinet(t, { online: false });
+  await a.addRecipe();
+  assert.equal(a.find("input[capture]"), null);
+  a.button("Enter manually").click();
+  await until(() => a.button("Save recipe"));
+  a.find(".close").click();
+  await a.settings();
+  a.button("Guest").click();
+  await until(() => a.name().value === "Guest");
+  Object.defineProperty(a.w, "localStorage", {
     get() {
       throw Error("Storage unavailable");
     },
   });
   const backup = structuredClone(seed);
-  backup.people[0].name = "Recoverable";
-  app.restore(backup);
-  await until(() => app.exported().people[0].name === "Recoverable");
-  assert.match(app.find("dialog .toast").textContent, /Storage unavailable/);
+  backup.people[1].name = "Taylor";
+  a.restore(backup);
+  await until(() => a.exported().people[1].name === "Taylor");
+  assert.equal(a.name().value, "Taylor");
+  assert.match(a.find("dialog .toast").textContent, /Storage unavailable/);
+  const invalid = structuredClone(backup);
+  invalid.people[1].ratings = [];
+  a.restore(invalid);
+  await until(() => a.find(".toast")?.textContent === "Invalid backup");
+  assert.deepEqual(a.exported(), backup);
 });

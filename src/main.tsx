@@ -1,6 +1,7 @@
 import React, { useState as state, useEffect, useRef } from "react";
 import { createRoot } from "react-dom/client";
 import {
+  Camera,
   House,
   Compass,
   Wine,
@@ -20,26 +21,16 @@ import {
   Trash2,
   ArrowUpRight,
 } from "lucide-react";
-import { acceptInvite, getUser, login, logout } from "@netlify/identity";
+import { Identity, type Session } from "./auth";
+import { useCabinet } from "./cabinet";
+import { Scan } from "./Scan";
 import raw from "./drinks.json";
-import {
-  type Drink,
-  type Bar,
-  type Profile,
-  seed,
-  valid,
-  missing,
-  amount,
-} from "./model";
+import { type Drink, missing, amount } from "./model";
 import { directions } from "./methods";
 import "./style.css";
 const photo = (id: number) =>
   (window as any).photos?.[id] || "/" + id + ".webp";
-const drinks: Drink[] = raw;
 const unique = (a: string[]) => [...new Set(a)];
-const ingredients = unique(drinks.flatMap((d) => d.items.map((i) => i.name)))
-  .filter((i) => i !== "Water")
-  .sort();
 const starter = [
   "Bourbon",
   "St-Germain",
@@ -74,200 +65,85 @@ const names: Record<string, string> = {
   "Simple syrup": "Equal parts sugar and water",
   Tequila: "Reposado",
 };
+const label = (name: string) => (Object.hasOwn(names, name) ? names[name] : "");
 const tabs = ["Home", "Explore", "My bar", "Favourites", "Shopping"];
 const icons = [House, Compass, Wine, Heart, ShoppingBag];
 const toggle = (arr: string[], x: string) =>
   arr.includes(x) ? arr.filter((a) => a !== x) : [...arr, x];
-const url = "/.netlify/functions/bar";
-function load() {
-  try {
-    let data = JSON.parse(localStorage.fox);
-    if (valid(data)) return data;
-  } catch {}
-  return seed;
-}
-function App() {
-  const [invitation, setInvitation] = state(() =>
-    new URLSearchParams(location.hash.slice(1)).get("invite_token"),
-  );
-  const [local, setLocal] = state<Bar>(load),
-    [cloud, setCloud] = state<Bar | null>(null),
-    [signedIn, setSignedIn] = state(false),
-    [rev, setRev] = state(0),
-    [dirty, setDirty] = state(false),
-    [busy, setBusy] = state(false),
-    [message, msg] = state(""),
-    [profile, switchTo] = state(0);
+function App({ session }: { session: Session }) {
+  const [scan, setScan] = state<"prompt" | "picker">();
+  const [online, setOnline] = state(navigator.onLine);
+  useEffect(() => {
+    const update = () => setOnline(navigator.onLine);
+    window.addEventListener("online", update);
+    window.addEventListener("offline", update);
+    return () => {
+      window.removeEventListener("online", update);
+      window.removeEventListener("offline", update);
+    };
+  }, []);
   const [tab, T] = state(0),
     [query, Q] = state(""),
     [filter, F] = state("All"),
     [taste, A] = state(""),
     [detail, D] = state<Drink>(),
-    [settings, S] = state(!!invitation),
+    [settings, S] = state(false),
     [n, N] = state(1),
     [oz, O] = state(false),
     [checks, C] = state<string[]>([]),
     [toast, notify] = state("");
   const modal = useRef<HTMLDialogElement>(null);
-  const operationPending = useRef(false);
-  const bar = cloud || local,
-    { stock, list } = bar,
-    person = bar.people[profile];
-  async function runOperation(action: () => Promise<void>) {
-    if (operationPending.current) {
-      notify("Wait for the current operation to finish.");
-      return;
-    }
-    operationPending.current = true;
-    setBusy(true);
-    try {
-      await action();
-    } finally {
-      operationPending.current = false;
-      setBusy(false);
-    }
-  }
-  function replaceCabinet(next: Bar, success?: string) {
-    if (cloud) {
-      setCloud(next);
-      setDirty(true);
-    } else {
-      setLocal(next);
-      try {
-        localStorage.fox = JSON.stringify(next);
-      } catch {
-        notify("Storage unavailable. Export a backup before closing.");
-        return;
-      }
-    }
-    if (success) notify(success);
-  }
-  function update(patch: Partial<Bar>, success?: string) {
-    if (operationPending.current) {
-      notify("Wait for the current operation to finish.");
-      return;
-    }
-    replaceCabinet({ ...bar, ...patch }, success);
-  }
-  function edit(patch: Partial<Profile>, success?: string) {
-    update(
-      {
-        people: bar.people.map((p, i) =>
-          i === profile ? { ...p, ...patch } : p,
-        ),
-      },
-      success,
-    );
-  }
-  async function sync(save = false) {
-    msg("");
-    try {
-      const r = await fetch(
-        url,
-        save
-          ? {
-              method: "PUT",
-              body: JSON.stringify({ data: cloud, rev }),
-              headers: { "Content-Type": "application/json" },
-            }
-          : { cache: "no-store" },
-      );
-      if (r.status === 409)
-        throw Error(
-          "Newer changes on another device. Export your edits before reloading the shared bar.",
-        );
-      if (!r.ok) throw Error("Check Identity, BAR_EMAILS and database setup.");
-      const data = await r.json();
-      if (!save) {
-        if (data.data !== null && !valid(data.data))
-          throw Error("Invalid shared data");
-        setCloud(data.data ?? local);
-        if (!cloud) switchTo(0);
-      }
-      setRev(data.rev);
-      setDirty(!save && !data.data);
-      msg(
-        save
-          ? "Shared changes saved."
-          : data.data
-            ? "Shared cabinet loaded."
-            : "First visit. Save to share this device’s cabinet.",
-      );
-    } catch (e) {
-      msg(String(e));
-    }
-  }
-  async function signIn(values: FormData) {
-    const password = String(values.get("password"));
-    let email = String(values.get("email") || "");
-    if (invitation) {
-      try {
-        const member = await acceptInvite(invitation, password);
-        email = member.email ?? "";
-        setInvitation(null);
-        history.replaceState(null, "", location.pathname + location.search);
-      } catch {
-        msg("Could not accept the invitation. Check the link and try again.");
-        return;
-      }
-    }
-    try {
-      if (!email) throw Error("Missing email");
-      await login(email, password);
-    } catch {
-      msg(
-        invitation
-          ? "Invitation accepted. Sign in with your invited email and new password."
-          : "Sign-in failed. Check your email and password.",
-      );
-      return;
-    }
-    setSignedIn(true);
-    await sync();
-  }
-  async function signOut() {
-    try {
-      await logout();
-      setSignedIn(false);
-      setCloud(null);
-      setDirty(false);
-      msg("Signed out");
-    } catch {
-      msg("Could not sign out. Try again.");
-    }
+
+  const pickerRequested = useRef(!!session.openScan);
+  const {
+    bar,
+    person,
+    member,
+    index,
+    switchTo,
+    changes,
+    dirty,
+    busy,
+    message,
+    update,
+    edit,
+    backup,
+    restore,
+    request,
+    startScan,
+    refresh,
+    save,
+    logout,
+  } = useCabinet(session, notify, () => {
+    if (!pickerRequested.current) return;
+    D(undefined);
+    S(false);
+    setScan("picker");
+  });
+  const { stock, list } = bar;
+  const drinks: Drink[] = [...raw, ...bar.imports];
+  const ingredients = unique(drinks.flatMap((d) => d.items.map((i) => i.name)))
+    .filter((i) => i !== "Water")
+    .sort();
+  const problem = session.error || message;
+  const showProblem =
+    session.error || (session.token && !member && !busy && message);
+  function addRecipe() {
+    pickerRequested.current = true;
+    if (member && online) void startScan();
+    setScan("prompt");
   }
   useEffect(() => {
-    if (
-      import.meta.env.VITE_LOCAL !== "yes" &&
-      location.protocol === "https:" &&
-      !invitation
-    )
-      void runOperation(async () => {
-        const member = await getUser().catch(() => null);
-        if (member) {
-          setSignedIn(true);
-          await sync();
-        }
-      });
-  }, []);
-  useEffect(() => {
-    if (!dirty) return;
-    const warn = (e: BeforeUnloadEvent) => {
-      e.preventDefault();
-      e.returnValue = true;
-    };
-    window.addEventListener("beforeunload", warn);
-    return () => window.removeEventListener("beforeunload", warn);
-  }, [dirty]);
-  useEffect(() => {
-    if (detail || settings) modal.current?.showModal();
+    if (detail || settings || scan) modal.current?.showModal();
     else modal.current?.close();
-  }, [detail, settings]);
+  }, [detail, settings, scan]);
   useEffect(() => {
     const id = setTimeout(() => notify(""), 2700);
     return () => clearTimeout(id);
   }, [toast]);
   function close() {
+    pickerRequested.current = false;
+    setScan(undefined);
     D(undefined);
     S(false);
   }
@@ -298,13 +174,13 @@ function App() {
     s.toLowerCase().includes(query.trim().toLowerCase());
   const matches = drinks.filter(
     (d) =>
-      (tab !== 3 || person.fav.includes(d.name)) &&
+      (tab !== 3 || person.fav.includes(d.id)) &&
       search(
         [
           d.name,
           d.taste,
           d.kind,
-          ...d.items.map((i) => i.name + " " + (names[i.name] || "")),
+          ...d.items.map((i) => i.name + " " + label(i.name)),
         ].join(" "),
       ) &&
       (!taste || taste === d.taste) &&
@@ -312,11 +188,11 @@ function App() {
         (filter === "Ready now" && !miss(d).length) ||
         (filter === "One away" && miss(d).length === 1) ||
         filter === d.kind ||
-        (filter === "Recent" && person.history.includes(d.name))),
+        (filter === "Recent" && person.history.includes(d.id))),
   );
   if (filter === "Recent")
     matches.sort(
-      (a, b) => person.history.indexOf(a.name) - person.history.indexOf(b.name),
+      (a, b) => person.history.indexOf(a.id) - person.history.indexOf(b.id),
     );
   const featured = drinks[0];
   const family = (d: Drink) => d.source.replace("rye-", "");
@@ -325,7 +201,7 @@ function App() {
       (x) =>
         x !== d &&
         family(d) === family(x) &&
-        !["house", "zero"].includes(d.source),
+        !["house", "zero", "imported"].includes(d.source),
     );
   const score = (d: Drink) =>
     drinks
@@ -333,9 +209,9 @@ function App() {
       .reduce(
         (a, x) =>
           a +
-          (person.ratings[x.name] || 3) -
+          (person.ratings[x.id] || 3) -
           3 +
-          Number(person.fav.includes(x.name)),
+          Number(person.fav.includes(x.id)),
         0,
       );
   const picks = [
@@ -355,12 +231,12 @@ function App() {
   );
 
   function fav(d: Drink) {
-    let on = person.fav.includes(d.name);
+    let on = person.fav.includes(d.id);
     return (
       <button
         className={"heart " + (on ? "liked" : "")}
         aria-label={(on ? "Remove " : "Favourite ") + d.name}
-        onClick={() => edit({ fav: toggle(person.fav, d.name) })}
+        onClick={() => edit({ fav: toggle(person.fav, d.id) })}
       >
         <Heart size={18} fill={on ? "currentColor" : "none"} />
       </button>
@@ -370,7 +246,7 @@ function App() {
     return ds.length ? (
       <div className="grid">
         {ds.map((d) => (
-          <article key={d.name}>
+          <article key={d.id}>
             <button className="tile" onClick={() => show(d)}>
               <img alt="" src={photo(d.pic)} />
               <span className="copy">
@@ -419,7 +295,7 @@ function App() {
     </label>
   );
   function group(title: string, items: string[]) {
-    const keys = items.filter((k) => search(k + " " + (names[k] || "")));
+    const keys = items.filter((k) => search(k + " " + label(k)));
     return (
       !!keys.length && (
         <>
@@ -434,7 +310,7 @@ function App() {
                 {stock.includes(k) ? <Check /> : <Plus />}
                 <span>
                   {k}
-                  <small>{names[k]}</small>
+                  <small>{label(k)}</small>
                 </span>
               </button>
             ))}
@@ -479,12 +355,19 @@ function App() {
         </div>
       </header>
       <main className="wrap">
-        {cloud && (
+        {showProblem && (
+          <div role="alert" className="notice">
+            {problem} <button onClick={() => S(true)}>Account settings</button>
+          </div>
+        )}
+        {member && (
           <button className="sync" onClick={() => S(true)}>
             <Cloud size={16} />
-            {dirty
-              ? "Unsaved changes · Save to shared bar"
-              : "Shared bar · Refresh or manage"}
+            {!member.sync
+              ? "Session only · Export before leaving"
+              : dirty
+                ? "Unsaved changes · Save in Settings"
+                : "Shared bar · Refresh or manage"}
           </button>
         )}
         {tab === 0 && (
@@ -568,12 +451,22 @@ function App() {
             <h2>
               {tabs[tab]} <em>{matches.length}</em>
             </h2>
+            {tab === 1 && (
+              <button
+                className="gold add-recipe"
+                disabled={busy}
+                onClick={addRecipe}
+              >
+                <Camera size={18} /> Add recipe
+              </button>
+            )}
             {field}
             <div className="filters">
               {[
                 "All",
                 "Ready now",
                 "One away",
+                "Imported",
                 "Classic",
                 "House",
                 "Zero proof",
@@ -676,7 +569,11 @@ function App() {
         <footer>
           <button onClick={() => S(true)}>
             <Settings size={16} /> {person.name} ·{" "}
-            {cloud ? "Shared bar" : "Saved on this device"}
+            {member
+              ? member.sync
+                ? "Shared bar"
+                : "Session only"
+              : "Saved on this device"}
           </button>
           <span>Recipe references · IBA & house variations</span>
         </footer>
@@ -692,6 +589,25 @@ function App() {
           <button className="close" aria-label="Close" onClick={close}>
             <X />
           </button>
+          {scan && (
+            <Scan
+              all={drinks}
+              busy={busy}
+              online={online}
+              prompt={scan === "prompt" || !member}
+              signedIn={!!session.token}
+              login={
+                session.login && !session.restoring ? startScan : undefined
+              }
+              message={problem}
+              request={request}
+              save={(recipe) => {
+                if (!update({ imports: [...bar.imports, recipe] })) return;
+                go(1, "Imported");
+                show(recipe);
+              }}
+            />
+          )}
           {d && (
             <>
               <div
@@ -728,17 +644,17 @@ function App() {
                     {oz ? "oz → ml" : "ml → oz"}
                   </button>
                 </div>
-                {d.items.map((i) => (
+                {d.items.map((i, j) => (
                   <button
-                    key={i.name}
+                    key={j}
                     className={
                       "line ingredient " +
-                      (checks.includes(i.name) ? "done" : "")
+                      (checks.includes(String(j)) ? "done" : "")
                     }
-                    onClick={() => C(toggle(checks, i.name))}
+                    onClick={() => C(toggle(checks, String(j)))}
                   >
                     <span>
-                      {checks.includes(i.name) ? "✓ " : "○ "}
+                      {checks.includes(String(j)) ? "✓ " : "○ "}
                       {i.name}
                       {i.unit === "ml" &&
                       ["Orange", "Lemon", "Lime"].includes(i.name)
@@ -762,27 +678,63 @@ function App() {
                 ) : (
                   <p className="green">✓ Ready to make</p>
                 )}
+                {d.kind === "Imported" && (
+                  <button
+                    onClick={() => {
+                      if (
+                        !busy &&
+                        confirm(
+                          member?.sync
+                            ? "Delete this recipe from the household cabinet?"
+                            : "Delete this imported recipe?",
+                        )
+                      ) {
+                        update({
+                          imports: bar.imports.filter((x) => x.id !== d.id),
+                          people: bar.people.map((p) => {
+                            const ratings = { ...p.ratings },
+                              notes = { ...p.notes };
+                            delete ratings[d.id];
+                            delete notes[d.id];
+                            return {
+                              ...p,
+                              notes,
+                              ratings,
+                              fav: p.fav.filter((x) => x !== d.id),
+                              history: p.history.filter((x) => x !== d.id),
+                            };
+                          }),
+                        });
+                        close();
+                      }
+                    }}
+                  >
+                    Delete imported recipe
+                  </button>
+                )}
                 <h3>Method</h3>
                 <ol>
-                  {directions(d).map((x) => (
-                    <li key={x}>{x}</li>
+                  {directions(d).map((x, j) => (
+                    <li key={j}>{x}</li>
                   ))}
                 </ol>
                 <p>Finish · {d.finish}</p>
-                {d.source !== "house" && d.source !== "zero" && (
-                  <a
-                    href={
-                      "https://iba-world.com/iba-cocktail/" + d.source + "/"
-                    }
-                    target="_blank"
-                    rel="noreferrer"
-                  >
-                    {d.kind === "Classic"
-                      ? "IBA reference"
-                      : "Adapted from IBA"}{" "}
-                    <ArrowUpRight size={15} />
-                  </a>
-                )}
+                {d.source !== "imported" &&
+                  d.source !== "house" &&
+                  d.source !== "zero" && (
+                    <a
+                      href={
+                        "https://iba-world.com/iba-cocktail/" + d.source + "/"
+                      }
+                      target="_blank"
+                      rel="noreferrer"
+                    >
+                      {d.kind === "Classic"
+                        ? "IBA reference"
+                        : "Adapted from IBA"}{" "}
+                      <ArrowUpRight size={15} />
+                    </a>
+                  )}
                 {!!similar(d).length && (
                   <>
                     <h3>Other versions</h3>
@@ -809,12 +761,12 @@ function App() {
                       key={i}
                       aria-label={i + " stars"}
                       onClick={() =>
-                        edit({ ratings: { ...person.ratings, [d.name]: i } })
+                        edit({ ratings: { ...person.ratings, [d.id]: i } })
                       }
                     >
                       <Star
                         fill={
-                          person.ratings[d.name] >= i ? "currentColor" : "none"
+                          person.ratings[d.id] >= i ? "currentColor" : "none"
                         }
                       />
                     </button>
@@ -822,10 +774,10 @@ function App() {
                 </div>
                 <textarea
                   placeholder="Next time, try…"
-                  value={person.notes[d.name] || ""}
+                  value={person.notes[d.id] || ""}
                   onChange={(e) =>
                     edit({
-                      notes: { ...person.notes, [d.name]: e.target.value },
+                      notes: { ...person.notes, [d.id]: e.target.value },
                     })
                   }
                 />
@@ -833,7 +785,7 @@ function App() {
                   className="gold"
                   onClick={() =>
                     edit(
-                      { history: unique([d.name, ...person.history]) },
+                      { history: unique([d.id, ...person.history]) },
                       "Saved to Recent",
                     )
                   }
@@ -845,23 +797,106 @@ function App() {
           )}
           {settings && (
             <div className="body">
-              <small>Household</small>
+              <small>{member ? "Household" : "This device"}</small>
               <h2>Settings</h2>
-              <div className="filters">
-                {bar.people.map((p, i) => (
+              {session.logout ? (
+                <>
+                  <p>
+                    {member
+                      ? member.email
+                      : "Signed in · Using this device’s cabinet"}
+                  </p>
+                  {member?.sync && (
+                    <p>
+                      Recipes, stock and shopping are shared. Favourites,
+                      ratings, notes and recent drinks are private.
+                    </p>
+                  )}
+                  {member && !member.sync && (
+                    <p>
+                      Cabinet sync is off. Edits last until you leave or sign
+                      out.
+                    </p>
+                  )}
+                  {dirty && (
+                    <p>
+                      Unsaved edits ·{" "}
+                      {[
+                        changes.cabinet && "Cabinet",
+                        changes.personal && "Personal",
+                      ]
+                        .filter(Boolean)
+                        .join(" and ")}
+                    </p>
+                  )}
+                  <div className="filters">
+                    {member?.sync && (
+                      <button disabled={busy || !dirty} onClick={save}>
+                        Save changes
+                      </button>
+                    )}
+                    <button
+                      disabled={busy}
+                      onClick={() => {
+                        if (
+                          !dirty ||
+                          confirm(
+                            "Discard unsaved changes and load the latest copy?",
+                          )
+                        )
+                          void refresh();
+                      }}
+                    >
+                      {member ? "Refresh" : "Retry shared cabinet"}
+                    </button>
+                    <button
+                      onClick={() => {
+                        if (
+                          !dirty ||
+                          confirm("Discard unsaved changes and sign out?")
+                        )
+                          logout();
+                      }}
+                    >
+                      Sign out
+                    </button>
+                  </div>
+                </>
+              ) : session.login ? (
+                <>
+                  <p>
+                    Use a one-time email code for household access. Your device
+                    cabinet stays separate.
+                  </p>
                   <button
-                    key={i}
-                    className={i === profile ? "selected" : ""}
-                    onClick={() => switchTo(i)}
+                    className="gold"
+                    disabled={!online || session.restoring}
+                    onClick={() => session.login?.(false)}
                   >
-                    {p.name}
+                    Sign in with email
                   </button>
-                ))}
-              </div>
+                </>
+              ) : (
+                <p>Device mode · Household access is not configured.</p>
+              )}
+              <p role="status">{problem}</p>
+              {!member && (
+                <div className="filters">
+                  {bar.people.map((p, i) => (
+                    <button
+                      key={i}
+                      className={i === index ? "selected" : ""}
+                      onClick={() => switchTo(i)}
+                    >
+                      {p.name}
+                    </button>
+                  ))}
+                </div>
+              )}
               <label>
                 Profile name
                 <input
-                  key={`${cloud ? "shared" : "local"}-${profile}-${person.name}`}
+                  key={JSON.stringify([member?.id, index, person.name])}
                   defaultValue={person.name}
                   disabled={busy}
                   maxLength={25}
@@ -873,14 +908,18 @@ function App() {
                 />
               </label>
               <h3>Cabinet backup</h3>
-              <p>Includes both profiles, ratings and notes.</p>
+              <p>
+                {member
+                  ? "Includes the cabinet and only your personal records."
+                  : "Includes both local profiles and this device’s cabinet."}
+              </p>
               <div className="filters">
                 <a
                   className="pill"
                   download="fox-bar.json"
                   href={
                     "data:application/json;charset=utf-8," +
-                    encodeURIComponent(JSON.stringify(bar))
+                    encodeURIComponent(JSON.stringify(backup))
                   }
                 >
                   Export JSON
@@ -895,100 +934,11 @@ function App() {
                     onChange={(e) => {
                       const file = e.currentTarget.files?.[0];
                       e.currentTarget.value = "";
-                      if (!file) return;
-                      void runOperation(async () => {
-                        try {
-                          const backup = JSON.parse(await file.text());
-                          if (!valid(backup)) throw Error();
-                          if (
-                            confirm(
-                              "Replace this cabinet and both profiles with the backup?",
-                            )
-                          )
-                            replaceCabinet(backup, "Backup restored");
-                        } catch {
-                          notify("Invalid backup");
-                        }
-                      });
+                      if (file) void restore(file);
                     }}
                   />
                 </label>
               </div>
-              <h3>Shared bar</h3>
-              {signedIn ? (
-                <>
-                  <p>
-                    {cloud
-                      ? "Both members can see both profiles. Save before switching devices."
-                      : "Signed in. You are using this device’s cabinet until the shared cabinet loads."}
-                  </p>
-                  <div className="filters">
-                    {cloud && (
-                      <button
-                        disabled={busy || !dirty}
-                        onClick={() => runOperation(() => sync(true))}
-                      >
-                        Save changes
-                      </button>
-                    )}
-                    <button
-                      disabled={busy}
-                      onClick={() => {
-                        if (!dirty || confirm("Discard unsaved changes?"))
-                          void runOperation(() => sync());
-                      }}
-                    >
-                      {cloud ? "Refresh" : "Retry shared cabinet"}
-                    </button>
-                    <button
-                      disabled={busy}
-                      onClick={() => {
-                        if (!dirty || confirm("Discard unsaved changes?"))
-                          void runOperation(signOut);
-                      }}
-                    >
-                      Sign out
-                    </button>
-                  </div>
-                </>
-              ) : location.protocol === "file:" ||
-                import.meta.env.VITE_LOCAL === "yes" ? (
-                <p>
-                  This edition stores changes locally. Use the Netlify project
-                  for household sharing.
-                </p>
-              ) : (
-                <form
-                  onSubmit={(e) => {
-                    e.preventDefault();
-                    const values = new FormData(e.currentTarget);
-                    void runOperation(() => signIn(values));
-                  }}
-                >
-                  <p>
-                    Local mode is active. Sign in only on your configured
-                    household site.
-                  </p>
-                  {!invitation && (
-                    <input
-                      name="email"
-                      type="email"
-                      placeholder="Invited email"
-                      required
-                    />
-                  )}
-                  <input
-                    type="password"
-                    name="password"
-                    placeholder={invitation ? "Choose a password" : "Password"}
-                    required
-                  />
-                  <button className="gold" disabled={busy}>
-                    {invitation ? "Accept invitation" : "Sign in"}
-                  </button>
-                </form>
-              )}
-              <p role="status">{message}</p>
               <p className="fine">
                 {drinks.length} recipes · Checked 23 Dec 2026. Classics use IBA
                 proportions with home measures and simplified techniques. Photos
@@ -999,11 +949,15 @@ function App() {
           {toast && <div className="toast">{toast}</div>}
         </div>
       </dialog>
-      {toast && !settings && !detail && <div className="toast">{toast}</div>}
+      {toast && !settings && !detail && !scan && (
+        <div className="toast">{toast}</div>
+      )}
     </>
   );
 }
-createRoot(document.getElementById("root")!).render(<App />);
+createRoot(document.getElementById("root")!).render(
+  <Identity>{(session) => <App session={session} />}</Identity>,
+);
 if (
   import.meta.env.PROD &&
   "serviceWorker" in navigator &&
