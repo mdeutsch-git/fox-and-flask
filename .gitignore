@@ -1,1 +1,6 @@
-.envrc
+node_modules/
+dist/
+.netlify/
+.env*
+.DS_Store
+/Fox-and-Flask-Project.zip
