@@ -1,0 +1,2553 @@
+[
+  {
+    "name": "Old Fashioned",
+    "pic": 0,
+    "taste": "Spirit-forward",
+    "method": "old",
+    "items": [
+      {
+        "name": "Bourbon",
+        "q": 45.0,
+        "unit": "ml"
+      },
+      {
+        "name": "Sugar",
+        "q": 1.0,
+        "unit": "tsp"
+      },
+      {
+        "name": "Angostura",
+        "q": 3.0,
+        "unit": "dash"
+      },
+      {
+        "name": "Water",
+        "q": 5.0,
+        "unit": "ml"
+      }
+    ],
+    "finish": "Orange twist",
+    "source": "old-fashioned",
+    "kind": "Classic"
+  },
+  {
+    "name": "Mezcal Margarita",
+    "pic": 1,
+    "taste": "Smoky",
+    "method": "rocks",
+    "items": [
+      {
+        "name": "Mezcal",
+        "q": 60.0,
+        "unit": "ml"
+      },
+      {
+        "name": "Lime",
+        "q": 30.0,
+        "unit": "ml"
+      },
+      {
+        "name": "Agave",
+        "q": 15.0,
+        "unit": "ml"
+      }
+    ],
+    "finish": "Half salt rim",
+    "source": "tommys-margarita",
+    "kind": "House"
+  },
+  {
+    "name": "Mint Julep",
+    "pic": 2,
+    "taste": "Minty",
+    "method": "julep",
+    "items": [
+      {
+        "name": "Bourbon",
+        "q": 60.0,
+        "unit": "ml"
+      },
+      {
+        "name": "Mint",
+        "q": 4.0,
+        "unit": "sprig"
+      },
+      {
+        "name": "Sugar",
+        "q": 1.0,
+        "unit": "tsp"
+      },
+      {
+        "name": "Water",
+        "q": 10.0,
+        "unit": "ml"
+      }
+    ],
+    "finish": "Mint bouquet",
+    "source": "mint-julep",
+    "kind": "Classic"
+  },
+  {
+    "name": "Paloma",
+    "pic": 3,
+    "taste": "Refreshing",
+    "method": "build",
+    "items": [
+      {
+        "name": "Tequila",
+        "q": 50.0,
+        "unit": "ml"
+      },
+      {
+        "name": "Lime",
+        "q": 5.0,
+        "unit": "ml"
+      },
+      {
+        "name": "Salt",
+        "q": 1.0,
+        "unit": "pinch"
+      },
+      {
+        "name": "Grapefruit soda",
+        "q": 100.0,
+        "unit": "ml"
+      }
+    ],
+    "finish": "Lime wheel",
+    "source": "paloma",
+    "kind": "Classic"
+  },
+  {
+    "name": "Whiskey Sour",
+    "pic": 4,
+    "taste": "Tart",
+    "method": "rocks",
+    "items": [
+      {
+        "name": "Bourbon",
+        "q": 45.0,
+        "unit": "ml"
+      },
+      {
+        "name": "Lemon",
+        "q": 25.0,
+        "unit": "ml"
+      },
+      {
+        "name": "Simple syrup",
+        "q": 20.0,
+        "unit": "ml"
+      }
+    ],
+    "finish": "Lemon peel",
+    "source": "whiskey-sour",
+    "kind": "Classic"
+  },
+  {
+    "name": "Manhattan",
+    "pic": 5,
+    "taste": "Spirit-forward",
+    "method": "stir",
+    "items": [
+      {
+        "name": "Rye",
+        "q": 50.0,
+        "unit": "ml"
+      },
+      {
+        "name": "Sweet vermouth",
+        "q": 20.0,
+        "unit": "ml"
+      },
+      {
+        "name": "Angostura",
+        "q": 1.0,
+        "unit": "dash"
+      }
+    ],
+    "finish": "Cocktail cherry",
+    "source": "manhattan",
+    "kind": "Classic"
+  },
+  {
+    "name": "Margarita",
+    "pic": 1,
+    "taste": "Tart",
+    "method": "shake",
+    "items": [
+      {
+        "name": "Tequila",
+        "q": 50.0,
+        "unit": "ml"
+      },
+      {
+        "name": "Triple sec",
+        "q": 20.0,
+        "unit": "ml"
+      },
+      {
+        "name": "Lime",
+        "q": 15.0,
+        "unit": "ml"
+      }
+    ],
+    "finish": "Half salt rim",
+    "source": "margarita",
+    "kind": "Classic"
+  },
+  {
+    "name": "Mezcal Paloma",
+    "pic": 3,
+    "taste": "Smoky",
+    "method": "build",
+    "items": [
+      {
+        "name": "Mezcal",
+        "q": 50.0,
+        "unit": "ml"
+      },
+      {
+        "name": "Lime",
+        "q": 10.0,
+        "unit": "ml"
+      },
+      {
+        "name": "Salt",
+        "q": 1.0,
+        "unit": "pinch"
+      },
+      {
+        "name": "Grapefruit soda",
+        "q": 100.0,
+        "unit": "ml"
+      }
+    ],
+    "finish": "Grapefruit wedge",
+    "source": "paloma",
+    "kind": "House"
+  },
+  {
+    "name": "Rye Old Fashioned",
+    "pic": 0,
+    "taste": "Spirit-forward",
+    "method": "old",
+    "items": [
+      {
+        "name": "Rye",
+        "q": 45.0,
+        "unit": "ml"
+      },
+      {
+        "name": "Sugar",
+        "q": 1.0,
+        "unit": "tsp"
+      },
+      {
+        "name": "Angostura",
+        "q": 3.0,
+        "unit": "dash"
+      },
+      {
+        "name": "Water",
+        "q": 5.0,
+        "unit": "ml"
+      }
+    ],
+    "finish": "Orange twist",
+    "source": "old-fashioned",
+    "kind": "House"
+  },
+  {
+    "name": "Rye Julep",
+    "pic": 2,
+    "taste": "Minty",
+    "method": "julep",
+    "items": [
+      {
+        "name": "Rye",
+        "q": 60.0,
+        "unit": "ml"
+      },
+      {
+        "name": "Mint",
+        "q": 4.0,
+        "unit": "sprig"
+      },
+      {
+        "name": "Sugar",
+        "q": 1.0,
+        "unit": "tsp"
+      },
+      {
+        "name": "Water",
+        "q": 10.0,
+        "unit": "ml"
+      }
+    ],
+    "finish": "Mint sprig",
+    "source": "mint-julep",
+    "kind": "House"
+  },
+  {
+    "name": "Mezcal Old Fashioned",
+    "pic": 0,
+    "taste": "Smoky",
+    "method": "stirrocks",
+    "items": [
+      {
+        "name": "Mezcal",
+        "q": 60.0,
+        "unit": "ml"
+      },
+      {
+        "name": "Agave",
+        "q": 5.0,
+        "unit": "ml"
+      },
+      {
+        "name": "Angostura",
+        "q": 2.0,
+        "unit": "dash"
+      }
+    ],
+    "finish": "Orange twist",
+    "source": "old-fashioned",
+    "kind": "House"
+  },
+  {
+    "name": "Elderflower Julep",
+    "pic": 2,
+    "taste": "Minty",
+    "method": "julep",
+    "items": [
+      {
+        "name": "Bourbon",
+        "q": 45.0,
+        "unit": "ml"
+      },
+      {
+        "name": "St-Germain",
+        "q": 15.0,
+        "unit": "ml"
+      },
+      {
+        "name": "Mint",
+        "q": 3.0,
+        "unit": "sprig"
+      },
+      {
+        "name": "Water",
+        "q": 5.0,
+        "unit": "ml"
+      }
+    ],
+    "finish": "Mint sprig",
+    "source": "mint-julep",
+    "kind": "House"
+  },
+  {
+    "name": "Bourbon & Bloom",
+    "pic": 0,
+    "taste": "Floral",
+    "method": "stirrocks",
+    "items": [
+      {
+        "name": "Bourbon",
+        "q": 50.0,
+        "unit": "ml"
+      },
+      {
+        "name": "St-Germain",
+        "q": 10.0,
+        "unit": "ml"
+      }
+    ],
+    "finish": "Lemon twist",
+    "source": "house",
+    "kind": "House"
+  },
+  {
+    "name": "Elderflower Spritz",
+    "pic": 10,
+    "taste": "Floral",
+    "method": "build",
+    "items": [
+      {
+        "name": "St-Germain",
+        "q": 30.0,
+        "unit": "ml"
+      },
+      {
+        "name": "Prosecco",
+        "q": 90.0,
+        "unit": "ml"
+      },
+      {
+        "name": "Soda water",
+        "q": 30.0,
+        "unit": "ml"
+      }
+    ],
+    "finish": "Lemon wheel",
+    "source": "spritz",
+    "kind": "House"
+  },
+  {
+    "name": "Garden Highball",
+    "pic": 7,
+    "taste": "Floral",
+    "method": "build",
+    "items": [
+      {
+        "name": "St-Germain",
+        "q": 40.0,
+        "unit": "ml"
+      },
+      {
+        "name": "Lime",
+        "q": 15.0,
+        "unit": "ml"
+      },
+      {
+        "name": "Soda water",
+        "q": 100.0,
+        "unit": "ml"
+      }
+    ],
+    "finish": "Mint sprig",
+    "source": "house",
+    "kind": "House"
+  },
+  {
+    "name": "Whiskey Smash",
+    "pic": 7,
+    "taste": "Minty",
+    "method": "rocks",
+    "items": [
+      {
+        "name": "Bourbon",
+        "q": 60.0,
+        "unit": "ml"
+      },
+      {
+        "name": "Lemon",
+        "q": 25.0,
+        "unit": "ml"
+      },
+      {
+        "name": "Simple syrup",
+        "q": 15.0,
+        "unit": "ml"
+      },
+      {
+        "name": "Mint",
+        "q": 8.0,
+        "unit": "leaf"
+      }
+    ],
+    "finish": "Mint sprig",
+    "source": "whiskey-sour",
+    "kind": "House"
+  },
+  {
+    "name": "Rye Sour",
+    "pic": 4,
+    "taste": "Tart",
+    "method": "rocks",
+    "items": [
+      {
+        "name": "Rye",
+        "q": 50.0,
+        "unit": "ml"
+      },
+      {
+        "name": "Lemon",
+        "q": 25.0,
+        "unit": "ml"
+      },
+      {
+        "name": "Simple syrup",
+        "q": 20.0,
+        "unit": "ml"
+      }
+    ],
+    "finish": "Orange slice",
+    "source": "whiskey-sour",
+    "kind": "House"
+  },
+  {
+    "name": "Tommy’s Margarita",
+    "pic": 1,
+    "taste": "Tart",
+    "method": "rocks",
+    "items": [
+      {
+        "name": "Tequila",
+        "q": 60.0,
+        "unit": "ml"
+      },
+      {
+        "name": "Lime",
+        "q": 30.0,
+        "unit": "ml"
+      },
+      {
+        "name": "Agave",
+        "q": 30.0,
+        "unit": "ml"
+      }
+    ],
+    "finish": "Lime wheel",
+    "source": "tommys-margarita",
+    "kind": "Classic"
+  },
+  {
+    "name": "Boulevardier",
+    "pic": 6,
+    "taste": "Bitter",
+    "method": "stir",
+    "items": [
+      {
+        "name": "Bourbon",
+        "q": 45.0,
+        "unit": "ml"
+      },
+      {
+        "name": "Campari",
+        "q": 30.0,
+        "unit": "ml"
+      },
+      {
+        "name": "Sweet vermouth",
+        "q": 30.0,
+        "unit": "ml"
+      }
+    ],
+    "finish": "Orange twist",
+    "source": "boulevardier",
+    "kind": "Classic"
+  },
+  {
+    "name": "Paper Plane",
+    "pic": 9,
+    "taste": "Bittersweet",
+    "method": "shake",
+    "items": [
+      {
+        "name": "Bourbon",
+        "q": 30.0,
+        "unit": "ml"
+      },
+      {
+        "name": "Amaro Nonino",
+        "q": 30.0,
+        "unit": "ml"
+      },
+      {
+        "name": "Aperol",
+        "q": 30.0,
+        "unit": "ml"
+      },
+      {
+        "name": "Lemon",
+        "q": 30.0,
+        "unit": "ml"
+      }
+    ],
+    "finish": "Lemon twist",
+    "source": "paper-plane",
+    "kind": "Classic"
+  },
+  {
+    "name": "Naked and Famous",
+    "pic": 9,
+    "taste": "Smoky",
+    "method": "shake",
+    "items": [
+      {
+        "name": "Mezcal",
+        "q": 22.5,
+        "unit": "ml"
+      },
+      {
+        "name": "Yellow Chartreuse",
+        "q": 22.5,
+        "unit": "ml"
+      },
+      {
+        "name": "Aperol",
+        "q": 22.5,
+        "unit": "ml"
+      },
+      {
+        "name": "Lime",
+        "q": 22.5,
+        "unit": "ml"
+      }
+    ],
+    "finish": "Serve plain",
+    "source": "naked-and-famous",
+    "kind": "Classic"
+  },
+  {
+    "name": "Negroni",
+    "pic": 6,
+    "taste": "Bitter",
+    "method": "stirrocks",
+    "items": [
+      {
+        "name": "Gin",
+        "q": 30.0,
+        "unit": "ml"
+      },
+      {
+        "name": "Campari",
+        "q": 30.0,
+        "unit": "ml"
+      },
+      {
+        "name": "Sweet vermouth",
+        "q": 30.0,
+        "unit": "ml"
+      }
+    ],
+    "finish": "Orange slice",
+    "source": "negroni",
+    "kind": "Classic"
+  },
+  {
+    "name": "Mojito",
+    "pic": 7,
+    "taste": "Minty",
+    "method": "mojito",
+    "items": [
+      {
+        "name": "White rum",
+        "q": 45.0,
+        "unit": "ml"
+      },
+      {
+        "name": "Lime",
+        "q": 20.0,
+        "unit": "ml"
+      },
+      {
+        "name": "Mint",
+        "q": 6.0,
+        "unit": "sprig"
+      },
+      {
+        "name": "Sugar",
+        "q": 2.0,
+        "unit": "tsp"
+      },
+      {
+        "name": "Soda water",
+        "q": 60.0,
+        "unit": "ml"
+      }
+    ],
+    "finish": "Lime wheel",
+    "source": "mojito",
+    "kind": "Classic"
+  },
+  {
+    "name": "Daiquiri",
+    "pic": 9,
+    "taste": "Tart",
+    "method": "shake",
+    "items": [
+      {
+        "name": "White rum",
+        "q": 60.0,
+        "unit": "ml"
+      },
+      {
+        "name": "Lime",
+        "q": 20.0,
+        "unit": "ml"
+      },
+      {
+        "name": "Sugar",
+        "q": 2.0,
+        "unit": "tsp"
+      }
+    ],
+    "finish": "Lime twist",
+    "source": "daiquiri",
+    "kind": "Classic"
+  },
+  {
+    "name": "Espresso Martini",
+    "pic": 12,
+    "taste": "Rich",
+    "method": "shake",
+    "items": [
+      {
+        "name": "Vodka",
+        "q": 50.0,
+        "unit": "ml"
+      },
+      {
+        "name": "Coffee liqueur",
+        "q": 30.0,
+        "unit": "ml"
+      },
+      {
+        "name": "Simple syrup",
+        "q": 10.0,
+        "unit": "ml"
+      },
+      {
+        "name": "Espresso",
+        "q": 30.0,
+        "unit": "ml"
+      }
+    ],
+    "finish": "Three coffee beans",
+    "source": "espresso-martini",
+    "kind": "Classic"
+  },
+  {
+    "name": "Moscow Mule",
+    "pic": 11,
+    "taste": "Refreshing",
+    "method": "build",
+    "items": [
+      {
+        "name": "Vodka",
+        "q": 45.0,
+        "unit": "ml"
+      },
+      {
+        "name": "Lime",
+        "q": 10.0,
+        "unit": "ml"
+      },
+      {
+        "name": "Ginger beer",
+        "q": 120.0,
+        "unit": "ml"
+      }
+    ],
+    "finish": "Lime wedge",
+    "source": "moscow-mule",
+    "kind": "Classic"
+  },
+  {
+    "name": "Dry Martini",
+    "pic": 8,
+    "taste": "Spirit-forward",
+    "method": "stir",
+    "items": [
+      {
+        "name": "Gin",
+        "q": 60.0,
+        "unit": "ml"
+      },
+      {
+        "name": "Dry vermouth",
+        "q": 10.0,
+        "unit": "ml"
+      }
+    ],
+    "finish": "Olive or lemon twist",
+    "source": "dry-martini",
+    "kind": "Classic"
+  },
+  {
+    "name": "French 75",
+    "pic": 10,
+    "taste": "Refreshing",
+    "method": "fizz",
+    "items": [
+      {
+        "name": "Gin",
+        "q": 30.0,
+        "unit": "ml"
+      },
+      {
+        "name": "Lemon",
+        "q": 15.0,
+        "unit": "ml"
+      },
+      {
+        "name": "Simple syrup",
+        "q": 15.0,
+        "unit": "ml"
+      },
+      {
+        "name": "Champagne",
+        "q": 60.0,
+        "unit": "ml"
+      }
+    ],
+    "finish": "Lemon twist",
+    "source": "french-75",
+    "kind": "Classic"
+  },
+  {
+    "name": "Americano",
+    "pic": 6,
+    "taste": "Bitter",
+    "method": "build",
+    "items": [
+      {
+        "name": "Campari",
+        "q": 30.0,
+        "unit": "ml"
+      },
+      {
+        "name": "Sweet vermouth",
+        "q": 30.0,
+        "unit": "ml"
+      },
+      {
+        "name": "Soda water",
+        "q": 30.0,
+        "unit": "ml"
+      }
+    ],
+    "finish": "Orange slice",
+    "source": "americano",
+    "kind": "Classic"
+  },
+  {
+    "name": "Angel Face",
+    "pic": 5,
+    "taste": "Fruity",
+    "method": "shake",
+    "items": [
+      {
+        "name": "Gin",
+        "q": 30.0,
+        "unit": "ml"
+      },
+      {
+        "name": "Apricot brandy",
+        "q": 30.0,
+        "unit": "ml"
+      },
+      {
+        "name": "Calvados",
+        "q": 30.0,
+        "unit": "ml"
+      }
+    ],
+    "finish": "Serve plain",
+    "source": "angel-face",
+    "kind": "Classic"
+  },
+  {
+    "name": "Alexander",
+    "pic": 13,
+    "taste": "Rich",
+    "method": "shake",
+    "items": [
+      {
+        "name": "Cognac",
+        "q": 30.0,
+        "unit": "ml"
+      },
+      {
+        "name": "Brown crème de cacao",
+        "q": 30.0,
+        "unit": "ml"
+      },
+      {
+        "name": "Cream",
+        "q": 30.0,
+        "unit": "ml"
+      }
+    ],
+    "finish": "Grated nutmeg",
+    "source": "alexander",
+    "kind": "Classic"
+  },
+  {
+    "name": "Aviation",
+    "pic": 9,
+    "taste": "Floral",
+    "method": "shake",
+    "items": [
+      {
+        "name": "Gin",
+        "q": 45.0,
+        "unit": "ml"
+      },
+      {
+        "name": "Maraschino",
+        "q": 15.0,
+        "unit": "ml"
+      },
+      {
+        "name": "Lemon",
+        "q": 15.0,
+        "unit": "ml"
+      },
+      {
+        "name": "Crème de violette",
+        "q": 5.0,
+        "unit": "ml"
+      }
+    ],
+    "finish": "Cherry",
+    "source": "aviation",
+    "kind": "Classic"
+  },
+  {
+    "name": "Bee’s Knees",
+    "pic": 9,
+    "taste": "Floral",
+    "method": "shake",
+    "items": [
+      {
+        "name": "Gin",
+        "q": 52.5,
+        "unit": "ml"
+      },
+      {
+        "name": "Honey syrup",
+        "q": 2.0,
+        "unit": "tsp"
+      },
+      {
+        "name": "Lemon",
+        "q": 22.5,
+        "unit": "ml"
+      },
+      {
+        "name": "Orange",
+        "q": 22.5,
+        "unit": "ml"
+      }
+    ],
+    "finish": "Lemon twist",
+    "source": "bees-knees",
+    "kind": "Classic"
+  },
+  {
+    "name": "Bellini",
+    "pic": 10,
+    "taste": "Fruity",
+    "method": "pour",
+    "items": [
+      {
+        "name": "Peach purée",
+        "q": 50.0,
+        "unit": "ml"
+      },
+      {
+        "name": "Prosecco",
+        "q": 100.0,
+        "unit": "ml"
+      }
+    ],
+    "finish": "Peach slice",
+    "source": "bellini",
+    "kind": "Classic"
+  },
+  {
+    "name": "Between the Sheets",
+    "pic": 9,
+    "taste": "Tart",
+    "method": "shake",
+    "items": [
+      {
+        "name": "White rum",
+        "q": 30.0,
+        "unit": "ml"
+      },
+      {
+        "name": "Cognac",
+        "q": 30.0,
+        "unit": "ml"
+      },
+      {
+        "name": "Triple sec",
+        "q": 30.0,
+        "unit": "ml"
+      },
+      {
+        "name": "Lemon",
+        "q": 20.0,
+        "unit": "ml"
+      }
+    ],
+    "finish": "Serve plain",
+    "source": "between-the-sheets",
+    "kind": "Classic"
+  },
+  {
+    "name": "Black Russian",
+    "pic": 15,
+    "taste": "Rich",
+    "method": "stirrocks",
+    "items": [
+      {
+        "name": "Vodka",
+        "q": 50.0,
+        "unit": "ml"
+      },
+      {
+        "name": "Coffee liqueur",
+        "q": 20.0,
+        "unit": "ml"
+      }
+    ],
+    "finish": "Serve plain",
+    "source": "black-russian",
+    "kind": "Classic"
+  },
+  {
+    "name": "Bloody Mary",
+    "pic": 3,
+    "taste": "Savoury",
+    "method": "build",
+    "items": [
+      {
+        "name": "Vodka",
+        "q": 45.0,
+        "unit": "ml"
+      },
+      {
+        "name": "Tomato juice",
+        "q": 90.0,
+        "unit": "ml"
+      },
+      {
+        "name": "Lemon",
+        "q": 15.0,
+        "unit": "ml"
+      },
+      {
+        "name": "Worcestershire",
+        "q": 2.0,
+        "unit": "dash"
+      },
+      {
+        "name": "Hot sauce",
+        "q": 1.0,
+        "unit": "dash"
+      },
+      {
+        "name": "Celery salt",
+        "q": 1.0,
+        "unit": "pinch"
+      },
+      {
+        "name": "Pepper",
+        "q": 1.0,
+        "unit": "pinch"
+      }
+    ],
+    "finish": "Celery stalk",
+    "source": "bloody-mary",
+    "kind": "Classic"
+  },
+  {
+    "name": "Bramble",
+    "pic": 3,
+    "taste": "Fruity",
+    "method": "float",
+    "items": [
+      {
+        "name": "Gin",
+        "q": 50.0,
+        "unit": "ml"
+      },
+      {
+        "name": "Lemon",
+        "q": 25.0,
+        "unit": "ml"
+      },
+      {
+        "name": "Simple syrup",
+        "q": 12.5,
+        "unit": "ml"
+      },
+      {
+        "name": "Crème de mûre",
+        "q": 15.0,
+        "unit": "ml"
+      }
+    ],
+    "finish": "Blackberries",
+    "source": "bramble",
+    "kind": "Classic"
+  },
+  {
+    "name": "Caipirinha",
+    "pic": 1,
+    "taste": "Tart",
+    "method": "muddle",
+    "items": [
+      {
+        "name": "Cachaça",
+        "q": 60.0,
+        "unit": "ml"
+      },
+      {
+        "name": "Lime",
+        "q": 1.0,
+        "unit": "whole"
+      },
+      {
+        "name": "Sugar",
+        "q": 4.0,
+        "unit": "tsp"
+      }
+    ],
+    "finish": "Lime wheel",
+    "source": "caipirinha",
+    "kind": "Classic"
+  },
+  {
+    "name": "Cardinale",
+    "pic": 5,
+    "taste": "Bitter",
+    "method": "stir",
+    "items": [
+      {
+        "name": "Gin",
+        "q": 40.0,
+        "unit": "ml"
+      },
+      {
+        "name": "Dry vermouth",
+        "q": 20.0,
+        "unit": "ml"
+      },
+      {
+        "name": "Campari",
+        "q": 10.0,
+        "unit": "ml"
+      }
+    ],
+    "finish": "Lemon twist",
+    "source": "cardinale",
+    "kind": "Classic"
+  },
+  {
+    "name": "Casino",
+    "pic": 9,
+    "taste": "Tart",
+    "method": "shake",
+    "items": [
+      {
+        "name": "Old Tom gin",
+        "q": 40.0,
+        "unit": "ml"
+      },
+      {
+        "name": "Maraschino",
+        "q": 10.0,
+        "unit": "ml"
+      },
+      {
+        "name": "Lemon",
+        "q": 10.0,
+        "unit": "ml"
+      },
+      {
+        "name": "Orange bitters",
+        "q": 2.0,
+        "unit": "dash"
+      }
+    ],
+    "finish": "Cherry",
+    "source": "casino",
+    "kind": "Classic"
+  },
+  {
+    "name": "Chartreuse Swizzle",
+    "pic": 7,
+    "taste": "Herbal",
+    "method": "swizzle",
+    "items": [
+      {
+        "name": "Green Chartreuse",
+        "q": 45.0,
+        "unit": "ml"
+      },
+      {
+        "name": "Pineapple juice",
+        "q": 30.0,
+        "unit": "ml"
+      },
+      {
+        "name": "Lime",
+        "q": 22.5,
+        "unit": "ml"
+      },
+      {
+        "name": "Falernum",
+        "q": 15.0,
+        "unit": "ml"
+      }
+    ],
+    "finish": "Mint sprig",
+    "source": "chartreuse-swizzle",
+    "kind": "Classic"
+  },
+  {
+    "name": "Clover Club",
+    "pic": 3,
+    "taste": "Fruity",
+    "method": "shake",
+    "items": [
+      {
+        "name": "Gin",
+        "q": 45.0,
+        "unit": "ml"
+      },
+      {
+        "name": "Raspberry syrup",
+        "q": 15.0,
+        "unit": "ml"
+      },
+      {
+        "name": "Lemon",
+        "q": 15.0,
+        "unit": "ml"
+      },
+      {
+        "name": "Pasteurized egg white",
+        "q": 10.0,
+        "unit": "ml"
+      }
+    ],
+    "finish": "Raspberries",
+    "source": "clover-club",
+    "kind": "Classic"
+  },
+  {
+    "name": "Corpse Reviver #2",
+    "pic": 9,
+    "taste": "Tart",
+    "method": "shake",
+    "items": [
+      {
+        "name": "Gin",
+        "q": 30.0,
+        "unit": "ml"
+      },
+      {
+        "name": "Cointreau",
+        "q": 30.0,
+        "unit": "ml"
+      },
+      {
+        "name": "Lillet Blanc",
+        "q": 30.0,
+        "unit": "ml"
+      },
+      {
+        "name": "Lemon",
+        "q": 30.0,
+        "unit": "ml"
+      },
+      {
+        "name": "Absinthe",
+        "q": 1.0,
+        "unit": "dash"
+      }
+    ],
+    "finish": "Orange peel",
+    "source": "corpse-reviver-2",
+    "kind": "Classic"
+  },
+  {
+    "name": "Cosmopolitan",
+    "pic": 5,
+    "taste": "Fruity",
+    "method": "shake",
+    "items": [
+      {
+        "name": "Citron vodka",
+        "q": 40.0,
+        "unit": "ml"
+      },
+      {
+        "name": "Cointreau",
+        "q": 15.0,
+        "unit": "ml"
+      },
+      {
+        "name": "Lime",
+        "q": 15.0,
+        "unit": "ml"
+      },
+      {
+        "name": "Cranberry juice",
+        "q": 30.0,
+        "unit": "ml"
+      }
+    ],
+    "finish": "Orange zest",
+    "source": "cosmopolitan",
+    "kind": "Classic"
+  },
+  {
+    "name": "Cuba Libre",
+    "pic": 15,
+    "taste": "Refreshing",
+    "method": "build",
+    "items": [
+      {
+        "name": "White rum",
+        "q": 50.0,
+        "unit": "ml"
+      },
+      {
+        "name": "Lime",
+        "q": 10.0,
+        "unit": "ml"
+      },
+      {
+        "name": "Cola",
+        "q": 120.0,
+        "unit": "ml"
+      }
+    ],
+    "finish": "Lime wedge",
+    "source": "cuba-libre",
+    "kind": "Classic"
+  },
+  {
+    "name": "Dark ’n’ Stormy",
+    "pic": 15,
+    "taste": "Spicy",
+    "method": "build",
+    "items": [
+      {
+        "name": "Dark rum",
+        "q": 60.0,
+        "unit": "ml"
+      },
+      {
+        "name": "Ginger beer",
+        "q": 100.0,
+        "unit": "ml"
+      }
+    ],
+    "finish": "Lime wedge",
+    "source": "dark-n-stormy",
+    "kind": "Classic"
+  },
+  {
+    "name": "Fernandito",
+    "pic": 15,
+    "taste": "Bitter",
+    "method": "build",
+    "items": [
+      {
+        "name": "Fernet",
+        "q": 50.0,
+        "unit": "ml"
+      },
+      {
+        "name": "Cola",
+        "q": 120.0,
+        "unit": "ml"
+      }
+    ],
+    "finish": "Serve plain",
+    "source": "fernandito",
+    "kind": "Classic"
+  },
+  {
+    "name": "French Connection",
+    "pic": 0,
+    "taste": "Spirit-forward",
+    "method": "stirrocks",
+    "items": [
+      {
+        "name": "Cognac",
+        "q": 35.0,
+        "unit": "ml"
+      },
+      {
+        "name": "Amaretto",
+        "q": 35.0,
+        "unit": "ml"
+      }
+    ],
+    "finish": "Serve plain",
+    "source": "french-connection",
+    "kind": "Classic"
+  },
+  {
+    "name": "French Martini",
+    "pic": 9,
+    "taste": "Fruity",
+    "method": "shake",
+    "items": [
+      {
+        "name": "Vodka",
+        "q": 45.0,
+        "unit": "ml"
+      },
+      {
+        "name": "Raspberry liqueur",
+        "q": 15.0,
+        "unit": "ml"
+      },
+      {
+        "name": "Pineapple juice",
+        "q": 15.0,
+        "unit": "ml"
+      }
+    ],
+    "finish": "Lemon zest",
+    "source": "french-martini",
+    "kind": "Classic"
+  },
+  {
+    "name": "Garibaldi",
+    "pic": 10,
+    "taste": "Bittersweet",
+    "method": "build",
+    "items": [
+      {
+        "name": "Campari",
+        "q": 45.0,
+        "unit": "ml"
+      },
+      {
+        "name": "Orange",
+        "q": 120.0,
+        "unit": "ml"
+      }
+    ],
+    "finish": "Orange wedge",
+    "source": "garibaldi",
+    "kind": "Classic"
+  },
+  {
+    "name": "Gin Basil Smash",
+    "pic": 7,
+    "taste": "Herbal",
+    "method": "rocks",
+    "items": [
+      {
+        "name": "Gin",
+        "q": 60.0,
+        "unit": "ml"
+      },
+      {
+        "name": "Lemon",
+        "q": 22.5,
+        "unit": "ml"
+      },
+      {
+        "name": "Simple syrup",
+        "q": 22.5,
+        "unit": "ml"
+      },
+      {
+        "name": "Basil",
+        "q": 10.0,
+        "unit": "leaf"
+      }
+    ],
+    "finish": "Basil leaves",
+    "source": "gin-basil-smash",
+    "kind": "Classic"
+  },
+  {
+    "name": "Gin Fizz",
+    "pic": 14,
+    "taste": "Tart",
+    "method": "fizz",
+    "items": [
+      {
+        "name": "Gin",
+        "q": 45.0,
+        "unit": "ml"
+      },
+      {
+        "name": "Lemon",
+        "q": 30.0,
+        "unit": "ml"
+      },
+      {
+        "name": "Simple syrup",
+        "q": 10.0,
+        "unit": "ml"
+      },
+      {
+        "name": "Soda water",
+        "q": 30.0,
+        "unit": "ml"
+      }
+    ],
+    "finish": "Lemon slice",
+    "source": "gin-fizz",
+    "kind": "Classic"
+  },
+  {
+    "name": "Grand Margarita",
+    "pic": 1,
+    "taste": "Tart",
+    "method": "rocks",
+    "items": [
+      {
+        "name": "Tequila",
+        "q": 45.0,
+        "unit": "ml"
+      },
+      {
+        "name": "Grand Marnier",
+        "q": 30.0,
+        "unit": "ml"
+      },
+      {
+        "name": "Lime",
+        "q": 15.0,
+        "unit": "ml"
+      }
+    ],
+    "finish": "Salt rim",
+    "source": "grand-margarita",
+    "kind": "Classic"
+  },
+  {
+    "name": "Grasshopper",
+    "pic": 13,
+    "taste": "Minty",
+    "method": "shake",
+    "items": [
+      {
+        "name": "White crème de cacao",
+        "q": 20.0,
+        "unit": "ml"
+      },
+      {
+        "name": "Green crème de menthe",
+        "q": 20.0,
+        "unit": "ml"
+      },
+      {
+        "name": "Cream",
+        "q": 20.0,
+        "unit": "ml"
+      }
+    ],
+    "finish": "Mint leaf",
+    "source": "grasshopper",
+    "kind": "Classic"
+  },
+  {
+    "name": "Hanky Panky",
+    "pic": 5,
+    "taste": "Herbal",
+    "method": "stir",
+    "items": [
+      {
+        "name": "Gin",
+        "q": 45.0,
+        "unit": "ml"
+      },
+      {
+        "name": "Sweet vermouth",
+        "q": 45.0,
+        "unit": "ml"
+      },
+      {
+        "name": "Fernet",
+        "q": 7.5,
+        "unit": "ml"
+      }
+    ],
+    "finish": "Orange twist",
+    "source": "hanky-panky",
+    "kind": "Classic"
+  },
+  {
+    "name": "Hemingway Special",
+    "pic": 9,
+    "taste": "Tart",
+    "method": "shake",
+    "items": [
+      {
+        "name": "White rum",
+        "q": 60.0,
+        "unit": "ml"
+      },
+      {
+        "name": "Grapefruit juice",
+        "q": 40.0,
+        "unit": "ml"
+      },
+      {
+        "name": "Maraschino",
+        "q": 15.0,
+        "unit": "ml"
+      },
+      {
+        "name": "Lime",
+        "q": 15.0,
+        "unit": "ml"
+      }
+    ],
+    "finish": "Lime wheel",
+    "source": "hemingway-special",
+    "kind": "Classic"
+  },
+  {
+    "name": "Horse’s Neck",
+    "pic": 14,
+    "taste": "Spicy",
+    "method": "build",
+    "items": [
+      {
+        "name": "Cognac",
+        "q": 40.0,
+        "unit": "ml"
+      },
+      {
+        "name": "Ginger ale",
+        "q": 120.0,
+        "unit": "ml"
+      }
+    ],
+    "finish": "Long lemon spiral",
+    "source": "horses-neck",
+    "kind": "Classic"
+  },
+  {
+    "name": "Irish Coffee",
+    "pic": 12,
+    "taste": "Rich",
+    "method": "hot",
+    "items": [
+      {
+        "name": "Irish whiskey",
+        "q": 50.0,
+        "unit": "ml"
+      },
+      {
+        "name": "Hot coffee",
+        "q": 120.0,
+        "unit": "ml"
+      },
+      {
+        "name": "Sugar",
+        "q": 1.0,
+        "unit": "tsp"
+      },
+      {
+        "name": "Cream",
+        "q": 50.0,
+        "unit": "ml"
+      }
+    ],
+    "finish": "Serve plain",
+    "source": "irish-coffee",
+    "kind": "Classic"
+  },
+  {
+    "name": "John Collins",
+    "pic": 14,
+    "taste": "Refreshing",
+    "method": "build",
+    "items": [
+      {
+        "name": "Gin",
+        "q": 45.0,
+        "unit": "ml"
+      },
+      {
+        "name": "Lemon",
+        "q": 30.0,
+        "unit": "ml"
+      },
+      {
+        "name": "Simple syrup",
+        "q": 15.0,
+        "unit": "ml"
+      },
+      {
+        "name": "Soda water",
+        "q": 60.0,
+        "unit": "ml"
+      }
+    ],
+    "finish": "Lemon and cherry",
+    "source": "john-collins",
+    "kind": "Classic"
+  },
+  {
+    "name": "Jungle Bird",
+    "pic": 3,
+    "taste": "Bittersweet",
+    "method": "rocks",
+    "items": [
+      {
+        "name": "Blackstrap rum",
+        "q": 45.0,
+        "unit": "ml"
+      },
+      {
+        "name": "Campari",
+        "q": 22.5,
+        "unit": "ml"
+      },
+      {
+        "name": "Pineapple juice",
+        "q": 45.0,
+        "unit": "ml"
+      },
+      {
+        "name": "Lime",
+        "q": 15.0,
+        "unit": "ml"
+      },
+      {
+        "name": "Demerara syrup",
+        "q": 15.0,
+        "unit": "ml"
+      }
+    ],
+    "finish": "Pineapple leaf",
+    "source": "jungle-bird",
+    "kind": "Classic"
+  },
+  {
+    "name": "Kir",
+    "pic": 10,
+    "taste": "Fruity",
+    "method": "pour",
+    "items": [
+      {
+        "name": "Crème de cassis",
+        "q": 10.0,
+        "unit": "ml"
+      },
+      {
+        "name": "Dry white wine",
+        "q": 90.0,
+        "unit": "ml"
+      }
+    ],
+    "finish": "Serve plain",
+    "source": "kir",
+    "kind": "Classic"
+  },
+  {
+    "name": "Last Word",
+    "pic": 9,
+    "taste": "Herbal",
+    "method": "shake",
+    "items": [
+      {
+        "name": "Gin",
+        "q": 22.5,
+        "unit": "ml"
+      },
+      {
+        "name": "Green Chartreuse",
+        "q": 22.5,
+        "unit": "ml"
+      },
+      {
+        "name": "Maraschino",
+        "q": 22.5,
+        "unit": "ml"
+      },
+      {
+        "name": "Lime",
+        "q": 22.5,
+        "unit": "ml"
+      }
+    ],
+    "finish": "Cherry",
+    "source": "last-word",
+    "kind": "Classic"
+  },
+  {
+    "name": "Lemon Drop Martini",
+    "pic": 9,
+    "taste": "Tart",
+    "method": "shake",
+    "items": [
+      {
+        "name": "Vodka",
+        "q": 30.0,
+        "unit": "ml"
+      },
+      {
+        "name": "Triple sec",
+        "q": 20.0,
+        "unit": "ml"
+      },
+      {
+        "name": "Lemon",
+        "q": 15.0,
+        "unit": "ml"
+      }
+    ],
+    "finish": "Sugar rim",
+    "source": "lemon-drop-martini",
+    "kind": "Classic"
+  },
+  {
+    "name": "Martinez",
+    "pic": 5,
+    "taste": "Spirit-forward",
+    "method": "stir",
+    "items": [
+      {
+        "name": "Gin",
+        "q": 45.0,
+        "unit": "ml"
+      },
+      {
+        "name": "Sweet vermouth",
+        "q": 45.0,
+        "unit": "ml"
+      },
+      {
+        "name": "Maraschino",
+        "q": 5.0,
+        "unit": "ml"
+      },
+      {
+        "name": "Orange bitters",
+        "q": 2.0,
+        "unit": "dash"
+      }
+    ],
+    "finish": "Lemon twist",
+    "source": "martinez",
+    "kind": "Classic"
+  },
+  {
+    "name": "Mary Pickford",
+    "pic": 5,
+    "taste": "Fruity",
+    "method": "shake",
+    "items": [
+      {
+        "name": "White rum",
+        "q": 45.0,
+        "unit": "ml"
+      },
+      {
+        "name": "Pineapple juice",
+        "q": 45.0,
+        "unit": "ml"
+      },
+      {
+        "name": "Maraschino",
+        "q": 7.5,
+        "unit": "ml"
+      },
+      {
+        "name": "Grenadine",
+        "q": 5.0,
+        "unit": "ml"
+      }
+    ],
+    "finish": "Cherry",
+    "source": "mary-pickford",
+    "kind": "Classic"
+  },
+  {
+    "name": "Mimosa",
+    "pic": 10,
+    "taste": "Refreshing",
+    "method": "pour",
+    "items": [
+      {
+        "name": "Orange",
+        "q": 75.0,
+        "unit": "ml"
+      },
+      {
+        "name": "Prosecco",
+        "q": 75.0,
+        "unit": "ml"
+      }
+    ],
+    "finish": "Orange zest",
+    "source": "mimosa",
+    "kind": "Classic"
+  },
+  {
+    "name": "Paradise",
+    "pic": 9,
+    "taste": "Fruity",
+    "method": "shake",
+    "items": [
+      {
+        "name": "Gin",
+        "q": 30.0,
+        "unit": "ml"
+      },
+      {
+        "name": "Apricot brandy",
+        "q": 20.0,
+        "unit": "ml"
+      },
+      {
+        "name": "Orange",
+        "q": 15.0,
+        "unit": "ml"
+      }
+    ],
+    "finish": "Orange twist",
+    "source": "paradise",
+    "kind": "Classic"
+  },
+  {
+    "name": "Piña Colada",
+    "pic": 13,
+    "taste": "Tropical",
+    "method": "blend",
+    "items": [
+      {
+        "name": "White rum",
+        "q": 50.0,
+        "unit": "ml"
+      },
+      {
+        "name": "Coconut cream",
+        "q": 30.0,
+        "unit": "ml"
+      },
+      {
+        "name": "Pineapple juice",
+        "q": 50.0,
+        "unit": "ml"
+      }
+    ],
+    "finish": "Pineapple wedge",
+    "source": "pina-colada",
+    "kind": "Classic"
+  },
+  {
+    "name": "Pisco Sour",
+    "pic": 4,
+    "taste": "Tart",
+    "method": "shake",
+    "items": [
+      {
+        "name": "Pisco",
+        "q": 60.0,
+        "unit": "ml"
+      },
+      {
+        "name": "Lemon",
+        "q": 30.0,
+        "unit": "ml"
+      },
+      {
+        "name": "Simple syrup",
+        "q": 20.0,
+        "unit": "ml"
+      },
+      {
+        "name": "Pasteurized egg white",
+        "q": 30.0,
+        "unit": "ml"
+      }
+    ],
+    "finish": "Bitters",
+    "source": "pisco-sour",
+    "kind": "Classic"
+  },
+  {
+    "name": "Remember the Maine",
+    "pic": 5,
+    "taste": "Spirit-forward",
+    "method": "stir",
+    "items": [
+      {
+        "name": "Rye",
+        "q": 60.0,
+        "unit": "ml"
+      },
+      {
+        "name": "Sweet vermouth",
+        "q": 22.5,
+        "unit": "ml"
+      },
+      {
+        "name": "Cherry brandy",
+        "q": 15.0,
+        "unit": "ml"
+      },
+      {
+        "name": "Absinthe",
+        "q": 7.5,
+        "unit": "ml"
+      }
+    ],
+    "finish": "Cherry",
+    "source": "remember-the-maine",
+    "kind": "Classic"
+  },
+  {
+    "name": "Russian Spring Punch",
+    "pic": 3,
+    "taste": "Fruity",
+    "method": "fizz",
+    "items": [
+      {
+        "name": "Vodka",
+        "q": 25.0,
+        "unit": "ml"
+      },
+      {
+        "name": "Crème de cassis",
+        "q": 15.0,
+        "unit": "ml"
+      },
+      {
+        "name": "Lemon",
+        "q": 25.0,
+        "unit": "ml"
+      },
+      {
+        "name": "Simple syrup",
+        "q": 10.0,
+        "unit": "ml"
+      },
+      {
+        "name": "Prosecco",
+        "q": 60.0,
+        "unit": "ml"
+      }
+    ],
+    "finish": "Lemon slice",
+    "source": "russian-spring-punch",
+    "kind": "Classic"
+  },
+  {
+    "name": "Rusty Nail",
+    "pic": 0,
+    "taste": "Spirit-forward",
+    "method": "stirrocks",
+    "items": [
+      {
+        "name": "Scotch",
+        "q": 45.0,
+        "unit": "ml"
+      },
+      {
+        "name": "Drambuie",
+        "q": 25.0,
+        "unit": "ml"
+      }
+    ],
+    "finish": "Lemon twist",
+    "source": "rusty-nail",
+    "kind": "Classic"
+  },
+  {
+    "name": "Sea Breeze",
+    "pic": 3,
+    "taste": "Refreshing",
+    "method": "build",
+    "items": [
+      {
+        "name": "Vodka",
+        "q": 40.0,
+        "unit": "ml"
+      },
+      {
+        "name": "Cranberry juice",
+        "q": 120.0,
+        "unit": "ml"
+      },
+      {
+        "name": "Grapefruit juice",
+        "q": 30.0,
+        "unit": "ml"
+      }
+    ],
+    "finish": "Lime wedge",
+    "source": "sea-breeze",
+    "kind": "Classic"
+  },
+  {
+    "name": "Sex on the Beach",
+    "pic": 3,
+    "taste": "Fruity",
+    "method": "build",
+    "items": [
+      {
+        "name": "Vodka",
+        "q": 40.0,
+        "unit": "ml"
+      },
+      {
+        "name": "Peach schnapps",
+        "q": 20.0,
+        "unit": "ml"
+      },
+      {
+        "name": "Orange",
+        "q": 40.0,
+        "unit": "ml"
+      },
+      {
+        "name": "Cranberry juice",
+        "q": 40.0,
+        "unit": "ml"
+      }
+    ],
+    "finish": "Orange wedge",
+    "source": "sex-on-the-beach",
+    "kind": "Classic"
+  },
+  {
+    "name": "Sidecar",
+    "pic": 9,
+    "taste": "Tart",
+    "method": "shake",
+    "items": [
+      {
+        "name": "Cognac",
+        "q": 50.0,
+        "unit": "ml"
+      },
+      {
+        "name": "Triple sec",
+        "q": 20.0,
+        "unit": "ml"
+      },
+      {
+        "name": "Lemon",
+        "q": 20.0,
+        "unit": "ml"
+      }
+    ],
+    "finish": "Sugar rim",
+    "source": "sidecar",
+    "kind": "Classic"
+  },
+  {
+    "name": "South Side",
+    "pic": 9,
+    "taste": "Minty",
+    "method": "shake",
+    "items": [
+      {
+        "name": "Gin",
+        "q": 60.0,
+        "unit": "ml"
+      },
+      {
+        "name": "Lemon",
+        "q": 30.0,
+        "unit": "ml"
+      },
+      {
+        "name": "Simple syrup",
+        "q": 15.0,
+        "unit": "ml"
+      },
+      {
+        "name": "Mint",
+        "q": 6.0,
+        "unit": "leaf"
+      }
+    ],
+    "finish": "Mint sprig",
+    "source": "south-side",
+    "kind": "Classic"
+  },
+  {
+    "name": "Spritz",
+    "pic": 10,
+    "taste": "Bittersweet",
+    "method": "build",
+    "items": [
+      {
+        "name": "Aperol",
+        "q": 60.0,
+        "unit": "ml"
+      },
+      {
+        "name": "Prosecco",
+        "q": 90.0,
+        "unit": "ml"
+      },
+      {
+        "name": "Soda water",
+        "q": 30.0,
+        "unit": "ml"
+      }
+    ],
+    "finish": "Orange slice",
+    "source": "spritz",
+    "kind": "Classic"
+  },
+  {
+    "name": "Stinger",
+    "pic": 8,
+    "taste": "Minty",
+    "method": "stir",
+    "items": [
+      {
+        "name": "Cognac",
+        "q": 50.0,
+        "unit": "ml"
+      },
+      {
+        "name": "White crème de menthe",
+        "q": 20.0,
+        "unit": "ml"
+      }
+    ],
+    "finish": "Mint leaf",
+    "source": "stinger",
+    "kind": "Classic"
+  },
+  {
+    "name": "Tequila Sunrise",
+    "pic": 10,
+    "taste": "Fruity",
+    "method": "sun",
+    "items": [
+      {
+        "name": "Tequila",
+        "q": 45.0,
+        "unit": "ml"
+      },
+      {
+        "name": "Orange",
+        "q": 90.0,
+        "unit": "ml"
+      },
+      {
+        "name": "Grenadine",
+        "q": 15.0,
+        "unit": "ml"
+      }
+    ],
+    "finish": "Orange and cherry",
+    "source": "tequila-sunrise",
+    "kind": "Classic"
+  },
+  {
+    "name": "Tipperary",
+    "pic": 5,
+    "taste": "Herbal",
+    "method": "stir",
+    "items": [
+      {
+        "name": "Irish whiskey",
+        "q": 50.0,
+        "unit": "ml"
+      },
+      {
+        "name": "Sweet vermouth",
+        "q": 25.0,
+        "unit": "ml"
+      },
+      {
+        "name": "Green Chartreuse",
+        "q": 15.0,
+        "unit": "ml"
+      },
+      {
+        "name": "Angostura",
+        "q": 2.0,
+        "unit": "dash"
+      }
+    ],
+    "finish": "Orange zest",
+    "source": "tipperary",
+    "kind": "Classic"
+  },
+  {
+    "name": "Trinidad Sour",
+    "pic": 5,
+    "taste": "Bitter",
+    "method": "shake",
+    "items": [
+      {
+        "name": "Angostura",
+        "q": 45.0,
+        "unit": "ml"
+      },
+      {
+        "name": "Orgeat",
+        "q": 30.0,
+        "unit": "ml"
+      },
+      {
+        "name": "Lemon",
+        "q": 22.5,
+        "unit": "ml"
+      },
+      {
+        "name": "Rye",
+        "q": 15.0,
+        "unit": "ml"
+      }
+    ],
+    "finish": "Lemon twist",
+    "source": "trinidad-sour",
+    "kind": "Classic"
+  },
+  {
+    "name": "Vesper",
+    "pic": 8,
+    "taste": "Spirit-forward",
+    "method": "shake",
+    "items": [
+      {
+        "name": "Gin",
+        "q": 45.0,
+        "unit": "ml"
+      },
+      {
+        "name": "Vodka",
+        "q": 15.0,
+        "unit": "ml"
+      },
+      {
+        "name": "Lillet Blanc",
+        "q": 7.5,
+        "unit": "ml"
+      }
+    ],
+    "finish": "Lemon peel",
+    "source": "vesper",
+    "kind": "Classic"
+  },
+  {
+    "name": "Vieux Carré",
+    "pic": 0,
+    "taste": "Spirit-forward",
+    "method": "stirrocks",
+    "items": [
+      {
+        "name": "Rye",
+        "q": 30.0,
+        "unit": "ml"
+      },
+      {
+        "name": "Cognac",
+        "q": 30.0,
+        "unit": "ml"
+      },
+      {
+        "name": "Sweet vermouth",
+        "q": 30.0,
+        "unit": "ml"
+      },
+      {
+        "name": "Bénédictine",
+        "q": 5.0,
+        "unit": "ml"
+      },
+      {
+        "name": "Peychaud’s bitters",
+        "q": 2.0,
+        "unit": "dash"
+      }
+    ],
+    "finish": "Orange zest",
+    "source": "vieux-carre",
+    "kind": "Classic"
+  },
+  {
+    "name": "White Lady",
+    "pic": 9,
+    "taste": "Tart",
+    "method": "shake",
+    "items": [
+      {
+        "name": "Gin",
+        "q": 40.0,
+        "unit": "ml"
+      },
+      {
+        "name": "Triple sec",
+        "q": 30.0,
+        "unit": "ml"
+      },
+      {
+        "name": "Lemon",
+        "q": 20.0,
+        "unit": "ml"
+      }
+    ],
+    "finish": "Lemon peel",
+    "source": "white-lady",
+    "kind": "Classic"
+  },
+  {
+    "name": "Ginger Buck",
+    "pic": 11,
+    "taste": "Spicy",
+    "method": "build",
+    "items": [
+      {
+        "name": "Bourbon",
+        "q": 45.0,
+        "unit": "ml"
+      },
+      {
+        "name": "Lime",
+        "q": 15.0,
+        "unit": "ml"
+      },
+      {
+        "name": "Ginger beer",
+        "q": 120.0,
+        "unit": "ml"
+      }
+    ],
+    "finish": "Lime wedge",
+    "source": "moscow-mule",
+    "kind": "House"
+  },
+  {
+    "name": "Mint Lime Cooler",
+    "pic": 7,
+    "taste": "Minty",
+    "method": "mojito",
+    "items": [
+      {
+        "name": "Lime",
+        "q": 25.0,
+        "unit": "ml"
+      },
+      {
+        "name": "Mint",
+        "q": 3.0,
+        "unit": "sprig"
+      },
+      {
+        "name": "Sugar",
+        "q": 2.0,
+        "unit": "tsp"
+      },
+      {
+        "name": "Soda water",
+        "q": 120.0,
+        "unit": "ml"
+      }
+    ],
+    "finish": "Lime wheel",
+    "source": "zero",
+    "kind": "Zero proof"
+  },
+  {
+    "name": "Orchard Fizz",
+    "pic": 14,
+    "taste": "Refreshing",
+    "method": "build",
+    "items": [
+      {
+        "name": "Apple juice",
+        "q": 90.0,
+        "unit": "ml"
+      },
+      {
+        "name": "Lemon",
+        "q": 15.0,
+        "unit": "ml"
+      },
+      {
+        "name": "Soda water",
+        "q": 90.0,
+        "unit": "ml"
+      }
+    ],
+    "finish": "Apple slices",
+    "source": "zero",
+    "kind": "Zero proof"
+  },
+  {
+    "name": "Pink Sunset",
+    "pic": 3,
+    "taste": "Fruity",
+    "method": "build",
+    "items": [
+      {
+        "name": "Orange",
+        "q": 60.0,
+        "unit": "ml"
+      },
+      {
+        "name": "Lime",
+        "q": 15.0,
+        "unit": "ml"
+      },
+      {
+        "name": "Grapefruit soda",
+        "q": 90.0,
+        "unit": "ml"
+      }
+    ],
+    "finish": "Orange wheel",
+    "source": "zero",
+    "kind": "Zero proof"
+  },
+  {
+    "name": "Pineapple Snow",
+    "pic": 13,
+    "taste": "Tropical",
+    "method": "blend",
+    "items": [
+      {
+        "name": "Pineapple juice",
+        "q": 100.0,
+        "unit": "ml"
+      },
+      {
+        "name": "Coconut cream",
+        "q": 35.0,
+        "unit": "ml"
+      },
+      {
+        "name": "Lime",
+        "q": 10.0,
+        "unit": "ml"
+      }
+    ],
+    "finish": "Pineapple wedge",
+    "source": "zero",
+    "kind": "Zero proof"
+  },
+  {
+    "name": "Elderflower Cosmopolitan",
+    "pic": 5,
+    "taste": "Floral",
+    "method": "shake",
+    "items": [
+      {
+        "name": "Vodka",
+        "q": 45,
+        "unit": "ml"
+      },
+      {
+        "name": "St-Germain",
+        "q": 20,
+        "unit": "ml"
+      },
+      {
+        "name": "Cranberry juice",
+        "q": 30,
+        "unit": "ml"
+      },
+      {
+        "name": "Lime",
+        "q": 15,
+        "unit": "ml"
+      }
+    ],
+    "finish": "Orange twist",
+    "kind": "House",
+    "source": "cosmopolitan"
+  }
+]
