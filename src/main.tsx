@@ -1,7 +1,11 @@
 import React, { useState as state, useEffect, useRef } from "react";
 import { createRoot } from "react-dom/client";
 import {
-  Camera,
+  Pencil,
+  CopyPlus,
+  Eye,
+  EyeOff,
+  RotateCcw,
   House,
   Compass,
   Wine,
@@ -24,7 +28,9 @@ import {
 import { Identity, type Session } from "./auth";
 import { useCabinet } from "./cabinet";
 import { Scan } from "./Scan";
-import raw from "./drinks.json";
+import { RecipeEditor } from "./RecipeEditor";
+import { recipeDraft, type RecipeAction } from "./import";
+import { library, saveRecipe, deleteRecipe, picture, related } from "./library";
 import { type Drink, missing, amount } from "./model";
 import { directions } from "./methods";
 import "./style.css";
@@ -86,7 +92,8 @@ function App({ session }: { session: Session }) {
     [query, Q] = state(""),
     [filter, F] = state("All"),
     [taste, A] = state(""),
-    [detail, D] = state<Drink>(),
+    [detail, D] = state<string>(),
+    [editor, setEditor] = state<RecipeAction>(),
     [settings, S] = state(false),
     [n, N] = state(1),
     [oz, O] = state(false),
@@ -121,7 +128,18 @@ function App({ session }: { session: Session }) {
     setScan("picker");
   });
   const { stock, list } = bar;
-  const drinks: Drink[] = [...raw, ...bar.imports];
+  const { all, edited } = library(bar);
+  const hidden = new Set(person.hidden);
+  const drinks = all.filter((d) => !hidden.has(d.id));
+  const hiddenDrinks = all.filter((d) => hidden.has(d.id));
+  const d = all.find((x) => x.id === detail);
+  const myRecipe = (x: Drink) => x.source === "imported" || edited(x);
+  const recipeKind = (x: Drink) =>
+    x.source === "imported"
+      ? "My recipe"
+      : edited(x)
+        ? "Edited " + x.kind.toLowerCase()
+        : x.kind;
   const ingredients = unique(drinks.flatMap((d) => d.items.map((i) => i.name)))
     .filter((i) => i !== "Water")
     .sort();
@@ -134,9 +152,9 @@ function App({ session }: { session: Session }) {
     setScan("prompt");
   }
   useEffect(() => {
-    if (detail || settings || scan) modal.current?.showModal();
+    if (d || settings || scan) modal.current?.showModal();
     else modal.current?.close();
-  }, [detail, settings, scan]);
+  }, [d?.id, settings, scan, editor]);
   useEffect(() => {
     const id = setTimeout(() => notify(""), 2700);
     return () => clearTimeout(id);
@@ -144,11 +162,13 @@ function App({ session }: { session: Session }) {
   function close() {
     pickerRequested.current = false;
     setScan(undefined);
+    setEditor(undefined);
     D(undefined);
     S(false);
   }
   function show(d: Drink) {
-    D(d);
+    setEditor(undefined);
+    D(d.id);
     N(1);
     C([]);
     if (modal.current) modal.current.scrollTop = 0;
@@ -161,6 +181,35 @@ function App({ session }: { session: Session }) {
     A("");
     window.scrollTo(0, 0);
   }
+  function openEditor(drink: Drink, mode: RecipeAction["mode"]) {
+    setEditor({ drink, mode });
+    if (modal.current) modal.current.scrollTop = 0;
+  }
+  function storeRecipe(drink: Drink) {
+    if (
+      !update(
+        saveRecipe(bar, drink),
+        editor?.mode === "edit" ? "Recipe updated" : "Recipe saved",
+      )
+    )
+      return;
+    if (editor?.mode !== "edit") go(1, "My recipes");
+    show(drink);
+  }
+  function toggleHidden(drink: Drink) {
+    const wasHidden = hidden.has(drink.id);
+    if (
+      !edit(
+        { hidden: toggle(person.hidden ?? [], drink.id) },
+        wasHidden
+          ? "Recipe back on your menu"
+          : "Hidden · Find it in Explore → Hidden",
+      )
+    )
+      return;
+    close();
+    if (wasHidden && filter === "Hidden" && hiddenDrinks.length === 1) go(1);
+  }
   function add(items: string[]) {
     update({ list: unique([...list, ...items]) }, "Shopping list updated");
   }
@@ -172,19 +221,22 @@ function App({ session }: { session: Session }) {
     near = drinks.filter((d) => miss(d).length === 1);
   const search = (s: string) =>
     s.toLowerCase().includes(query.trim().toLowerCase());
-  const matches = drinks.filter(
+  const candidates = filter === "Hidden" ? hiddenDrinks : drinks;
+  const matches = candidates.filter(
     (d) =>
       (tab !== 3 || person.fav.includes(d.id)) &&
       search(
         [
           d.name,
           d.taste,
-          d.kind,
+          recipeKind(d),
           ...d.items.map((i) => i.name + " " + label(i.name)),
         ].join(" "),
       ) &&
       (!taste || taste === d.taste) &&
       (filter === "All" ||
+        filter === "Hidden" ||
+        (filter === "My recipes" && myRecipe(d)) ||
         (filter === "Ready now" && !miss(d).length) ||
         (filter === "One away" && miss(d).length === 1) ||
         filter === d.kind ||
@@ -195,14 +247,11 @@ function App({ session }: { session: Session }) {
       (a, b) => person.history.indexOf(a.id) - person.history.indexOf(b.id),
     );
   const featured = drinks[0];
-  const family = (d: Drink) => d.source.replace("rye-", "");
-  const similar = (d: Drink) =>
-    drinks.filter(
-      (x) =>
-        x !== d &&
-        family(d) === family(x) &&
-        !["house", "zero", "imported"].includes(d.source),
-    );
+  const spotlight = drinks.find((x) => x.id === "drink-091");
+  const fromMenu = drinks.filter((x) =>
+    ["drink-006", "drink-014", "drink-022", "drink-025"].includes(x.id),
+  );
+  const similar = (drink: Drink) => drinks.filter((x) => related(drink, x));
   const score = (d: Drink) =>
     drinks
       .filter((x) => x.taste === d.taste)
@@ -217,7 +266,7 @@ function App({ session }: { session: Session }) {
   const picks = [
     ...ready,
     ...near,
-    ...[drinks[1], drinks[3], drinks[2], drinks[4]],
+    ...[drinks[1], drinks[3], drinks[2], drinks[4]].filter(Boolean),
     ...drinks,
   ]
     .filter((a, i, arr) => arr.indexOf(a) === i)
@@ -227,7 +276,7 @@ function App({ session }: { session: Session }) {
         score(b) - score(a),
     );
   const varied = picks.filter(
-    (x, i) => picks.findIndex((y) => y.pic === x.pic) === i,
+    (x, i) => picks.findIndex((y) => picture(y) === picture(x)) === i,
   );
 
   function fav(d: Drink) {
@@ -248,9 +297,12 @@ function App({ session }: { session: Session }) {
         {ds.map((d) => (
           <article key={d.id}>
             <button className="tile" onClick={() => show(d)}>
-              <img alt="" src={photo(d.pic)} />
+              <img alt="" src={photo(picture(d))} />
               <span className="copy">
-                <small>{d.taste}</small>
+                <small>
+                  {edited(d) ? "Edited · " : ""}
+                  {d.taste}
+                </small>
                 <strong>{d.name}</strong>
                 <span className={miss(d).length ? "" : "green"}>
                   {miss(d).length
@@ -262,9 +314,29 @@ function App({ session }: { session: Session }) {
               </span>
             </button>
             {fav(d)}
+            {hidden.has(d.id) && (
+              <button
+                className="unhide"
+                disabled={busy}
+                onClick={() => toggleHidden(d)}
+              >
+                <Eye size={16} /> Show recipe
+              </button>
+            )}
           </article>
         ))}
       </div>
+    ) : filter === "My recipes" && tab === 1 && !query && !taste ? (
+      <section>
+        <h3>Make a recipe your own</h3>
+        Add a recipe, edit one on the menu or use Create my version to save a
+        separate copy.
+        <div>
+          <button onClick={() => go(1)}>
+            Explore drinks <ArrowRight size={16} />
+          </button>
+        </div>
+      </section>
     ) : (
       <section>
         <h3>
@@ -319,7 +391,7 @@ function App({ session }: { session: Session }) {
       )
     );
   }
-  const d = detail;
+
   return (
     <>
       <header>
@@ -370,12 +442,42 @@ function App({ session }: { session: Session }) {
                 : "Shared bar · Refresh or manage"}
           </button>
         )}
-        {tab === 0 && (
+        {tab === 0 && !featured && (
+          <section>
+            <h2>All recipes are hidden</h2>
+            <button onClick={() => go(1, "Hidden")}>
+              <Eye size={18} /> View hidden recipes
+            </button>
+            <button disabled={busy} onClick={addRecipe}>
+              <Plus size={18} /> Add recipe
+            </button>
+          </section>
+        )}
+        {tab === 0 && featured && (
           <>
-            <div className="hero">
+            <div
+              className="hero"
+              style={
+                featured.id === "drink-001"
+                  ? undefined
+                  : {
+                      backgroundImage:
+                        "linear-gradient(90deg,#100e0bf0,transparent 94%),url(" +
+                        photo(picture(featured)) +
+                        ")",
+                    }
+              }
+            >
               <small>House feature</small>
-              <h1>Old Fashioned</h1>
-              <p>Bourbon, aromatic bitters and a twist of orange.</p>
+              <h1>{featured.name}</h1>
+              <p>
+                {featured.id === "drink-001" && !edited(featured)
+                  ? "Bourbon, aromatic bitters and a twist of orange."
+                  : featured.items
+                      .slice(0, 3)
+                      .map((i) => i.name)
+                      .join(" · ")}
+              </p>
               <button className="gold" onClick={() => show(featured)}>
                 View recipe <ArrowRight size={18} />
               </button>
@@ -429,9 +531,11 @@ function App({ session }: { session: Session }) {
                 </button>
               ))}
             </div>
-            <button onClick={() => show(drinks[90])}>
-              Elderflower Cosmopolitan <ArrowRight size={16} />
-            </button>
+            {spotlight && (
+              <button onClick={() => show(spotlight)}>
+                {spotlight.name} <ArrowRight size={16} />
+              </button>
+            )}
             <div className="heading">
               <h2>From the menu</h2>
               <button
@@ -442,40 +546,55 @@ function App({ session }: { session: Session }) {
                 <Shuffle size={17} /> Surprise me
               </button>
             </div>
-            {grid([drinks[5], drinks[13], drinks[21], drinks[24]])}
+            {grid(fromMenu.length ? fromMenu : drinks.slice(0, 4))}
           </>
         )}
         {(tab === 1 || tab === 3) && (
           <>
-            <small>{tab === 1 ? "Recipe library" : person.name}</small>
-            <h2>
-              {tabs[tab]} <em>{matches.length}</em>
-            </h2>
-            {tab === 1 && (
-              <button
-                className="gold add-recipe"
-                disabled={busy}
-                onClick={addRecipe}
-              >
-                <Camera size={18} /> Add recipe
-              </button>
-            )}
+            <div className="library-heading">
+              <div>
+                <small>{tab === 1 ? "Recipe library" : person.name}</small>
+                <h2>
+                  {tabs[tab]} <em>{matches.length}</em>
+                </h2>
+              </div>
+              {tab === 1 && (
+                <button
+                  className="gold add-recipe"
+                  disabled={busy}
+                  onClick={addRecipe}
+                >
+                  <Plus size={18} /> Add recipe
+                </button>
+              )}
+            </div>
             {field}
             <div className="filters">
               {[
                 "All",
                 "Ready now",
                 "One away",
-                "Imported",
+                "My recipes",
                 "Classic",
                 "House",
                 "Zero proof",
                 "Recent",
+                ...(tab === 1 && (hiddenDrinks.length || filter === "Hidden")
+                  ? ["Hidden"]
+                  : []),
               ].map((k) => (
                 <button
                   key={k}
                   className={filter === k ? "selected" : ""}
-                  onClick={() => F(k)}
+                  aria-pressed={filter === k}
+                  onClick={() => {
+                    if (k === "Hidden" || filter === "Hidden") {
+                      A("");
+                      Q("");
+                    }
+                    notify("");
+                    F(k);
+                  }}
                 >
                   {k}
                 </button>
@@ -486,13 +605,18 @@ function App({ session }: { session: Session }) {
                 onChange={(e) => A(e.target.value)}
               >
                 <option value="">All flavours</option>
-                {unique(drinks.map((d) => d.taste))
+                {unique(candidates.map((d) => d.taste))
                   .sort()
                   .map((k) => (
                     <option key={k}>{k}</option>
                   ))}
               </select>
             </div>
+            {filter === "Hidden" && (
+              <p>
+                Choose Show recipe to put a drink back on this profile’s menu.
+              </p>
+            )}
             {grid(matches)}
           </>
         )}
@@ -591,7 +715,8 @@ function App({ session }: { session: Session }) {
           </button>
           {scan && (
             <Scan
-              all={drinks}
+              all={all}
+              shared={!!member?.sync}
               busy={busy}
               online={online}
               prompt={scan === "prompt" || !member}
@@ -601,31 +726,51 @@ function App({ session }: { session: Session }) {
               }
               message={problem}
               request={request}
-              save={(recipe) => {
-                if (!update({ imports: [...bar.imports, recipe] })) return;
-                go(1, "Imported");
-                show(recipe);
-              }}
+              save={storeRecipe}
             />
           )}
-          {d && (
+          {editor && (
+            <div className="body scan">
+              <RecipeEditor
+                action={editor}
+                initial={recipeDraft(editor, all)}
+                all={all}
+                busy={busy}
+                shared={!!member?.sync}
+                save={storeRecipe}
+                cancel={() => {
+                  setEditor(undefined);
+                  if (modal.current) modal.current.scrollTop = 0;
+                }}
+              />
+            </div>
+          )}
+          {d && !editor && (
             <>
               <div
                 className="banner"
                 style={{
                   backgroundImage:
                     "linear-gradient(90deg,#171713 15%,#17171322),url(" +
-                    photo(d.pic) +
+                    photo(picture(d)) +
                     ")",
                 }}
               >
                 <small>
-                  {d.kind} · {d.taste}
+                  {recipeKind(d)} · {d.taste}
                 </small>
                 <h2>{d.name}</h2>
                 {fav(d)}
               </div>
               <div className="body">
+                <div className="recipe-actions">
+                  <button disabled={busy} onClick={() => openEditor(d, "edit")}>
+                    <Pencil size={16} /> Edit recipe
+                  </button>
+                  <button disabled={busy} onClick={() => openEditor(d, "copy")}>
+                    <CopyPlus size={16} /> Create my version
+                  </button>
+                </div>
                 <div className="line">
                   <button
                     onClick={() => N(Math.max(1, n - 1))}
@@ -678,40 +823,6 @@ function App({ session }: { session: Session }) {
                 ) : (
                   <p className="green">✓ Ready to make</p>
                 )}
-                {d.kind === "Imported" && (
-                  <button
-                    onClick={() => {
-                      if (
-                        !busy &&
-                        confirm(
-                          member?.sync
-                            ? "Delete this recipe from the household cabinet?"
-                            : "Delete this imported recipe?",
-                        )
-                      ) {
-                        update({
-                          imports: bar.imports.filter((x) => x.id !== d.id),
-                          people: bar.people.map((p) => {
-                            const ratings = { ...p.ratings },
-                              notes = { ...p.notes };
-                            delete ratings[d.id];
-                            delete notes[d.id];
-                            return {
-                              ...p,
-                              notes,
-                              ratings,
-                              fav: p.fav.filter((x) => x !== d.id),
-                              history: p.history.filter((x) => x !== d.id),
-                            };
-                          }),
-                        });
-                        close();
-                      }
-                    }}
-                  >
-                    Delete imported recipe
-                  </button>
-                )}
                 <h3>Method</h3>
                 <ol>
                   {directions(d).map((x, j) => (
@@ -729,7 +840,7 @@ function App({ session }: { session: Session }) {
                       target="_blank"
                       rel="noreferrer"
                     >
-                      {d.kind === "Classic"
+                      {d.kind === "Classic" && !edited(d)
                         ? "IBA reference"
                         : "Adapted from IBA"}{" "}
                       <ArrowUpRight size={15} />
@@ -754,6 +865,62 @@ function App({ session }: { session: Session }) {
                     ))}
                   </>
                 )}
+                <div className="recipe-options">
+                  <button disabled={busy} onClick={() => toggleHidden(d)}>
+                    {hidden.has(d.id) ? (
+                      <>
+                        <Eye size={16} /> Show recipe
+                      </>
+                    ) : (
+                      <>
+                        <EyeOff size={16} /> Hide recipe
+                      </>
+                    )}
+                  </button>
+                  {edited(d) && (
+                    <button
+                      disabled={busy}
+                      onClick={() => {
+                        if (
+                          confirm(
+                            member?.sync
+                              ? "Discard the household edits and restore the original recipe?"
+                              : "Discard edits to this recipe and restore the original?",
+                          ) &&
+                          update(
+                            {
+                              overrides: bar.overrides?.filter(
+                                (x) => x.id !== d.id,
+                              ),
+                            },
+                            "Original restored",
+                          )
+                        )
+                          show(d);
+                      }}
+                    >
+                      <RotateCcw size={16} /> Restore original
+                    </button>
+                  )}
+                  {d.source === "imported" && (
+                    <button
+                      disabled={busy}
+                      onClick={() => {
+                        if (
+                          confirm(
+                            member?.sync
+                              ? "Delete this recipe from the household cabinet?"
+                              : "Delete this recipe from the device and both profiles?",
+                          ) &&
+                          update(deleteRecipe(bar, d.id), "Recipe deleted")
+                        )
+                          close();
+                      }}
+                    >
+                      <Trash2 size={16} /> Delete recipe
+                    </button>
+                  )}
+                </div>
                 <h3>My notes · {person.name}</h3>
                 <div className="stars">
                   {[1, 2, 3, 4, 5].map((i) => (
@@ -809,7 +976,8 @@ function App({ session }: { session: Session }) {
                   {member?.sync && (
                     <p>
                       Recipes, stock and shopping are shared. Favourites,
-                      ratings, notes and recent drinks are private.
+                      ratings, notes, recent drinks and the list of recipes you
+                      hide are private.
                     </p>
                   )}
                   {member && !member.sync && (

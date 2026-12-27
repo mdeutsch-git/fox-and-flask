@@ -1,4 +1,6 @@
 import type { Drink } from "./model.ts";
+import catalogue from "./drinks.json" with { type: "json" };
+import { directions } from "./methods.ts";
 export const units = [
   "ml",
   "oz",
@@ -73,11 +75,41 @@ export function parseDraft(a: unknown): Draft {
     servings: positive(a.servings),
   };
 }
-export function recipe(x: Draft, all: Drink[]): Drink {
-  const key = (s: string) => s.trim().toLowerCase();
+export type RecipeAction = { mode: "edit" | "copy"; drink: Drink };
+const key = (s: string) => s.trim().toLowerCase();
+
+function taken(name: string, all: Drink[], except?: string) {
+  const target = key(name);
+  return [...catalogue, ...all].some(
+    (d) => d.id !== except && key(d.name) === target,
+  );
+}
+
+export function recipeDraft(
+  { drink, mode }: RecipeAction,
+  all: Drink[],
+): Draft {
+  let name = drink.name;
+  if (mode === "copy") {
+    const prefix = ("My " + name).slice(0, 115).trimEnd();
+    name = prefix;
+    for (let n = 2; taken(name, all); n++) name = prefix + " " + n;
+  }
+  return {
+    name,
+    servings: 1,
+    items: drink.items.map((i) => ({ ...i })),
+    finish: drink.finish,
+    steps: [...directions(drink)],
+    warnings: [],
+  };
+}
+
+export function recipe(x: Draft, all: Drink[], action?: RecipeAction): Drink {
+  const editing = action?.mode === "edit" ? action.drink : undefined;
   if (
     !x.name.trim() ||
-    all.some((d) => key(d.name) === key(x.name)) ||
+    taken(x.name, all, editing?.id) ||
     ["__proto__", "constructor", "prototype"].includes(key(x.name))
   )
     throw Error("Choose a unique recipe name.");
@@ -102,16 +134,23 @@ export function recipe(x: Draft, all: Drink[]): Drink {
     if (q < 0.01) throw Error("Use a smaller unit for " + name + ".");
     return { name, q, unit: scale === 1 ? i.unit : "ml" };
   });
+  const content = {
+    name: x.name.trim(),
+    finish: x.finish.trim() || "As desired",
+    items,
+    steps: x.steps.map((s) => s.trim()).filter(Boolean),
+  };
+  if (editing) return { ...editing, ...content };
+  const source = action?.drink;
+  const baseId = source?.source === "imported" ? source.baseId : source?.id;
   return {
     id: "import-" + crypto.randomUUID(),
-    name: x.name.trim(),
+    ...(baseId && { baseId }),
+    ...content,
     kind: "Imported",
     pic: 5,
     source: "imported",
     method: "custom",
     taste: "Custom",
-    finish: x.finish.trim() || "As desired",
-    items,
-    steps: x.steps.map((s) => s.trim()).filter(Boolean),
   };
 }

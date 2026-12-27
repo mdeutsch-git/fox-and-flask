@@ -99,7 +99,8 @@ export function useCabinet(
       setCloud(next);
       setChanges({
         cabinet:
-          changes.cabinet || !!(patch.stock || patch.list || patch.imports),
+          changes.cabinet ||
+          !!(patch.stock || patch.list || patch.imports || patch.overrides),
         personal: changes.personal || !!patch.people,
       });
     } else {
@@ -115,7 +116,7 @@ export function useCabinet(
     return true;
   }
   function edit(patch: Partial<Profile>, success?: string) {
-    update(
+    return update(
       {
         people: bar.people.map((p, i) =>
           i === index ? { ...p, ...patch } : p,
@@ -249,7 +250,7 @@ export function useCabinet(
           : "Replace this device’s cabinet and both local profiles?",
       )
     )
-      update(data, "Backup restored");
+      update({ ...data, overrides: data.overrides }, "Backup restored");
   }
   useEffect(() => {
     if (session.token) void run(() => refresh(session.openScan));

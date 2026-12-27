@@ -624,11 +624,8 @@ li {
   border-left: 2px solid;
   padding-left: 10px;
 }
-.add-recipe,
 .notice {
   margin-bottom: 16px;
-}
-.notice {
   border-left: 2px solid var(--gold);
   padding: 12px;
   background: var(--card);
@@ -642,4 +639,126 @@ li {
 }
 .scan .row button {
   min-height: 44px;
+}
+.hero,
+.heading {
+  overflow-wrap: anywhere;
+}
+article:has(.unhide) {
+  display: flex;
+  flex-direction: column;
+}
+article:has(.unhide) .tile {
+  height: auto;
+  flex: 1;
+}
+.unhide {
+  width: 100%;
+  min-height: 44px;
+  border-top: 1px solid var(--line);
+  font-size: 14px;
+}
+.recipe-actions,
+.recipe-options,
+.editor-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.recipe-actions button {
+  flex: 1 0 auto;
+  min-height: 44px;
+  padding: 8px;
+  border: 1px solid #54402c;
+  background: #2a221a;
+  border-radius: 10px;
+  font-size: 14px;
+}
+.recipe-options {
+  margin-top: 22px;
+  padding: 6px 0;
+  border-block: 1px solid var(--line);
+  justify-content: space-between;
+}
+.recipe-options button,
+.editor-actions button {
+  min-height: 44px;
+  font-size: 14px;
+}
+.recipe-options button:last-child:not(:first-child) {
+  color: var(--muted);
+}
+.editor-actions {
+  margin-top: 18px;
+  gap: 20px;
+}
+.editor-actions .gold {
+  margin: 0;
+  flex: 1;
+}
+.recipe-editor > label {
+  display: block;
+  margin-top: 12px;
+}
+.recipe-editor h2 {
+  padding-right: 28px;
+}
+.recipe-editor p {
+  font-size: 14px;
+}
+.scan .manual {
+  min-height: 44px;
+}
+.scan .row input:not([hidden]) {
+  margin: 5px 0;
+}
+.scan .row button {
+  color: var(--muted);
+}
+.scan .row input[type="number"] {
+  appearance: textfield;
+}
+.scan .row input::-webkit-inner-spin-button {
+  appearance: none;
+}
+@media (max-width: 410px) {
+  .recipe-actions button,
+  .recipe-options button {
+    gap: 6px;
+    font-size: 13px;
+  }
+}
+
+.library-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 8px;
+}
+.library-heading h2 {
+  margin-bottom: 6px;
+}
+.add-recipe {
+  gap: 7px;
+  min-height: 44px;
+}
+.toast {
+  pointer-events: none;
+}
+@media (max-width: 350px) {
+  .scan .row {
+    grid-template-columns: 1fr 1fr 40px;
+    padding: 8px 0;
+    border-bottom: 1px solid var(--line);
+  }
+  .scan .row input:first-child {
+    grid-column: 1 / 3;
+  }
+  .scan .row button {
+    grid-column: 3;
+    grid-row: 1;
+  }
 }
