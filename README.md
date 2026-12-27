@@ -4,10 +4,23 @@ The menu, search, serving controls and manual recipe entry work without an accou
 
 This branch is ready for review. Production has not been changed. [Verification and release checks](#verification-and-release-checks) distinguish local tests from live checks.
 
+## Make the menu yours
+
+These controls work offline in device mode. No additional services or schema changes are required.
+
+- **Explore → Add recipe → Enter manually** adds a drink. Enter the amounts for the whole batch and the number of servings it makes.
+- **Edit recipe** opens a saved drink with its one-serving quantities, even when you were viewing several servings. Change the name, ingredients, amounts, units, directions or garnish, then tap **Save changes**. Favourites, ratings, notes and history stay attached.
+- **Create my version** starts a separate copy with a suggested name. Change it to taste and select **Save my version**. The source stays intact. A copy starts with its own blank notes and ratings.
+- **Explore → My recipes** brings together manual entries, scans, copies and edited menu drinks. This replaces the Imported filter.
+- **Restore original** appears below the method on edited built-in drinks. Confirm to undo the recipe edits. Your notes and separate versions stay intact. Original menu names remain reserved so they can always be restored.
+- **Hide recipe** removes a drink from your profile’s menu, favourites view, recommendations and shopping suggestions. Go to **Explore → Hidden → Show recipe** to bring it back. Existing shopping list items and personal records stay in place.
+
+Recipes and edits belong to the cabinet. The two local profiles see the same recipes. When household sync is enabled, **Settings → Save changes** sends recipe changes to the shared cabinet and hidden choices to your personal record. Use **Delete recipe** only to remove a custom drink for everyone using that cabinet.
+
 ## Where the data goes
 
 - **Device mode** keeps two local profiles for compatibility with earlier backups. Anyone using the device can read them. The app reads the old `localStorage.fox` if necessary and writes device edits to `fox.device.v2`. Export before clearing site storage. Signing in never uploads the device cabinet.
-- **Approved members** share stock, shopping and imported recipes. Favourites, notes, ratings, recent drinks and the profile name belong to the signed-in member. The empty household starts with no inventory. Use **Settings → Save changes** to publish edits, then **Refresh** on another device. Edits stay in memory until saved. The cabinet and personal record have independent revisions. On a conflict, export your edits, refresh and compare before reapplying them. A successful save of the first record stands if the second conflicts.
+- **Approved members** share stock, shopping and recipes. Favourites, notes, ratings, recent drinks, hidden choices and the profile name belong to the signed-in member. The empty household starts with no inventory. Use **Settings → Save changes** to publish edits, then **Refresh** on another device. Edits stay in memory until saved. The cabinet and personal record have independent revisions. On a conflict, export your edits, refresh and compare before reapplying them. A successful save of the first record stands if the second conflicts.
 - **Backups** in device mode include both local profiles. A signed-in member’s backup contains the shared cabinet and only that member’s profile, and restores to the same membership. A restore replaces the displayed data after confirmation. Review it before saving to the server. Store exports outside Git.
 - **Photo scans** require online household verification before the camera or photo selector appears. The phone resizes a picture of one written recipe to JPEG, up to 1600 pixels on its longest side. Crop out sensitive details. Only **Scan recipe** sends the preview to the function, Tetrate and the model provider. A reserved attempt counts even if the provider times out. The app never automatically retries a paid request. Review the full batch, yield, quantities, units, garnish and directions, then select **Save recipe**. Ingredient quantities scale to one serving. Amounts written in free text stay unchanged. Use manual entry after a failed scan.
 
@@ -123,10 +136,10 @@ The transaction requires untouched destination revisions. It converts recipe-nam
 | Check | Result on this branch |
 | --- | --- |
 | Baseline | All 13 existing tests passed on Node 24.24.0. The tracked commit built. The working copy initially lacked the handover's photo parser required by the untracked scan function. |
-| Local | Clean npm install, 26 tests and production build passed. Vite reported dependency directive and bundle size warnings. |
+| Local | Clean npm install, 35 tests and production build passed. Vite reported dependency directive and bundle size warnings. |
 | Functions | Netlify Dev served both endpoints locally with HTTP 401 and private no-store headers for missing credentials. |
 | Simulated | Local RS256 keys, mocked JWKS, router and SDK responses, and disposable PGlite PostgreSQL verified invalid tokens, eligibility, isolation, revision conflicts, concurrent quota requests, migration rollback and repeat import. PGlite serializes database execution. |
-| Browser | Headless Chrome at mobile sizes with the real SDK and simulated issuer verified PKCE, cancellation, return to picker, authorized save and logout. Offline reload, manual entry, scaling, persistence and cache contents passed. The standalone HTML opened with manual entry available. |
+| Browser | Headless Chrome at mobile sizes with the real SDK and simulated issuer verified PKCE, cancellation, return to picker, authorized save and logout. Offline reload, manual entry, scaling, persistence and cache contents passed. The standalone HTML opened with manual entry available. The recipe editor, variations, restore and hide/show flows were also checked offline at mobile widths. |
 | Pending | Live tenant, email delivery, token renewal, hosted PostgreSQL concurrency, Netlify edge rule, Tetrate billing and extraction, and physical iPhone Safari and installed mode. |
 
 After review, verify a stable isolated preview with two approved accounts and one outsider. Test email delivery, invalid codes, resend, cancellation, restart, account switching and logout on iPhone. Scan one non-sensitive written test recipe. For two servings with 90 ml bourbon, 40 ml lemon and 30 ml syrup, expect 45, 20 and 15 ml per serving. Save and refresh as the second member, then check that only shared data is visible. Confirm the outsider cannot open the picker or incur charges.

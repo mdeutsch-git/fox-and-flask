@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
-import { Camera, ImagePlus, X } from "lucide-react";
-import { type Draft, recipe, units, parseDraft } from "./import";
+import { Camera, ImagePlus } from "lucide-react";
+import { type Draft, parseDraft } from "./import";
+import { RecipeEditor, emptyDraft } from "./RecipeEditor";
 import type { Drink } from "./model";
 async function resize(f: File) {
   const img = new Image(),
@@ -21,11 +22,11 @@ async function resize(f: File) {
     URL.revokeObjectURL(url);
   }
 }
-const blank = { q: null, name: "", unit: "" };
 export function Scan({
   all,
   save,
   busy,
+  shared,
   online,
   prompt,
   signedIn,
@@ -36,6 +37,7 @@ export function Scan({
   all: Drink[];
   save: (x: Drink) => void;
   busy: boolean;
+  shared: boolean;
   online: boolean;
   prompt: boolean;
   signedIn: boolean;
@@ -106,13 +108,6 @@ export function Scan({
       W(false);
     }
   }
-  function edit(i: number, p: Partial<Draft["items"][number]>) {
-    if (draft)
-      D({
-        ...draft,
-        items: draft.items.map((a, j) => (j === i ? { ...a, ...p } : a)),
-      });
-  }
   return (
     <div className="body scan">
       <small>Recipe library</small>
@@ -120,8 +115,9 @@ export function Scan({
       {!draft && (
         <>
           <p>
-            Photograph one written recipe, including quantities and directions.
-            A screenshot works too.
+            {online && !prompt
+              ? "Photograph one written recipe with quantities and directions, or choose a screenshot."
+              : "Add ingredients, quantities and directions to your collection."}
           </p>
           {!online ? (
             <p>Photo scans need a connection. You can still type a recipe.</p>
@@ -131,12 +127,12 @@ export function Scan({
                 <p role="status">Checking household access…</p>
               ) : (
                 <>
-                  <p>
-                    {message ||
-                      (login
-                        ? "Only approved household members can scan photos."
-                        : "Photo sign-in is unavailable on this device.")}
-                  </p>
+                  {(message || login) && (
+                    <p>
+                      {message ||
+                        "Only approved household members can scan photos."}
+                    </p>
+                  )}
                   {login && (
                     <button className="gold" onClick={login}>
                       {signedIn ? "Retry photo access" : "Sign in to scan"}
@@ -194,18 +190,11 @@ export function Scan({
       {!draft && (
         <div>
           <button
-            style={{ marginTop: 20 }}
+            className={(!login && prompt) || !online ? "gold" : "manual"}
             disabled={waiting || busy}
             onClick={() => {
               E("");
-              D({
-                name: "",
-                items: [blank],
-                steps: [],
-                finish: "",
-                warnings: [],
-                servings: 1,
-              });
+              D(emptyDraft());
             }}
           >
             Enter manually
@@ -213,125 +202,13 @@ export function Scan({
         </div>
       )}
       {draft && (
-        <>
-          <p>
-            Confirm every amount against the original. Enter the full batch
-            below. Ingredient amounts scale to one serving. Quantities in the
-            directions stay as written.
-          </p>
-          {draft.warnings.map((w, i) => (
-            <p className="alert" key={i}>
-              {w}
-            </p>
-          ))}
-          <label>
-            Recipe name
-            <input
-              maxLength={120}
-              value={draft.name}
-              onChange={(e) => D({ ...draft, name: e.target.value })}
-            />
-          </label>
-          <label>
-            Original servings
-            <input
-              type="number"
-              min="1"
-              max="100"
-              value={draft.servings ?? ""}
-              onChange={(e) =>
-                D({ ...draft, servings: e.target.valueAsNumber || null })
-              }
-            />
-          </label>
-          <h3>Ingredients</h3>
-          <datalist id="known">
-            {known.map((k) => (
-              <option key={k}>{k}</option>
-            ))}
-          </datalist>
-          {draft.items.map((a, i) => (
-            <div key={i} className="row">
-              <input
-                aria-label={"Ingredient " + (i + 1)}
-                list="known"
-                maxLength={120}
-                placeholder="Name"
-                value={a.name}
-                onChange={(e) => edit(i, { name: e.target.value })}
-              />
-              <input
-                aria-label={"Amount " + (i + 1)}
-                placeholder="Qty"
-                type="number"
-                min="0"
-                step="any"
-                inputMode="decimal"
-                value={a.q ?? ""}
-                onChange={(e) => edit(i, { q: e.target.valueAsNumber || null })}
-              />
-              <select
-                aria-label={"Unit " + (i + 1)}
-                value={a.unit}
-                onChange={(e) => edit(i, { unit: e.target.value })}
-              >
-                <option value="">Unit</option>
-                {units.map((k) => (
-                  <option key={k}>{k}</option>
-                ))}
-              </select>
-              <button
-                aria-label="Remove ingredient"
-                onClick={() =>
-                  D({ ...draft, items: draft.items.filter((_, j) => j !== i) })
-                }
-              >
-                <X size={17} />
-              </button>
-            </div>
-          ))}
-          <button
-            disabled={draft.items.length >= 30}
-            onClick={() => D({ ...draft, items: [...draft.items, blank] })}
-          >
-            + Add ingredient
-          </button>
-          <p>
-            Use US fluid ounces for oz. Select existing ingredient names for
-            cabinet matching.
-          </p>
-          <label>
-            Directions · one step per line
-            <textarea
-              rows={5}
-              value={draft.steps.join("\n")}
-              onChange={(e) =>
-                D({ ...draft, steps: e.target.value.split("\n") })
-              }
-            />
-          </label>
-          <label>
-            Garnish
-            <input
-              maxLength={250}
-              value={draft.finish}
-              onChange={(e) => D({ ...draft, finish: e.target.value })}
-            />
-          </label>
-          <button
-            disabled={busy}
-            className="gold"
-            onClick={() => {
-              try {
-                save(recipe(draft, all));
-              } catch (e) {
-                E((e as Error).message);
-              }
-            }}
-          >
-            Save recipe
-          </button>
-        </>
+        <RecipeEditor
+          initial={draft}
+          all={all}
+          save={save}
+          busy={busy}
+          shared={shared}
+        />
       )}
       {error && (
         <p className="alert" role="alert">

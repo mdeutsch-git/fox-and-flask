@@ -269,6 +269,13 @@ test("callback checks membership before the picker, keeps the photo local until 
   a.button("Save recipe").click();
   await until(() => a.find(".ingredient b"));
   assert.equal(a.find(".ingredient b").textContent, "45 ml");
+  a.button("Edit recipe").click();
+  await until(() => a.button("Cancel"));
+  assert.equal(a.find("input[capture]"), null);
+  typeValue(a, '[aria-label="Amount 1"]', "55");
+  a.button("Save changes").click();
+  await until(() => a.find(".ingredient b")?.textContent === "55 ml");
+  assert.equal(a.scans.length, 1);
   a.find(".close").click();
   await a.settings();
   a.button("Save changes").click();
@@ -277,7 +284,9 @@ test("callback checks membership before the picker, keeps the photo local until 
     a.writes.map((x) => x.scope),
     ["cabinet"],
   );
+  assert.equal(a.writes[0].data.imports.length, 1);
   assert.equal(a.writes[0].data.imports[0].name, "Test sour");
+  assert.equal(a.writes[0].data.imports[0].items[0].q, 55);
   assert.equal(JSON.stringify(a.writes).includes("private"), false);
   assert.equal(a.w.localStorage.length, 0);
 });
@@ -467,4 +476,182 @@ test("offline guests retain manual entry and device profiles, restore validation
   a.restore(invalid);
   await until(() => a.find(".toast")?.textContent === "Invalid backup");
   assert.deepEqual(a.exported(), backup);
+});
+
+function typeValue(app, selector, value) {
+  const field = app.find(selector);
+  const setter = Object.getOwnPropertyDescriptor(
+    Object.getPrototypeOf(field),
+    "value",
+  ).set;
+  setter.call(field, value);
+  field.dispatchEvent(new app.w.Event("input", { bubbles: true }));
+}
+
+test("offline editing, copying and restoring preserve the favourite, notes and independent version", async (t) => {
+  const device = structuredClone(seed);
+  device.people[0].fav = ["drink-001"];
+  device.people[0].notes = { "drink-001": "More ice" };
+  const a = await openCabinet(t, { device, online: false });
+  a.button("View recipe").click();
+  await until(() => a.button("Edit recipe"));
+  a.find('[aria-label="More servings"]').click();
+  a.button("Edit recipe").click();
+  await until(() => a.button("Cancel"));
+  assert.equal(a.find('[aria-label="Amount 1"]').value, "45");
+  typeValue(a, '[aria-label="Amount 1"]', "60");
+  typeValue(a, ".recipe-editor input[maxlength]", "House pour");
+  typeValue(a, ".recipe-editor textarea", "Stir over ice.");
+  a.button("Save changes").click();
+  await until(() => a.button("Restore original"));
+  assert.equal(a.find(".banner h2").textContent, "House pour");
+  assert.equal(a.find(".ingredient b").textContent, "60 ml");
+  assert.equal(a.find("li").textContent, "Stir over ice.");
+  assert.equal(a.find("textarea").value, "More ice");
+  a.button("Create my version").click();
+  await until(() => a.button("Save my version"));
+  typeValue(a, ".recipe-editor input[maxlength]", "old fashioned");
+  a.button("Save my version").click();
+  await until(() => a.find(".alert"));
+  typeValue(a, ".recipe-editor input[maxlength]", "A variation");
+  a.button("Save my version").click();
+  await until(() => a.button("Delete recipe"));
+  assert.equal(a.find("textarea").value, "");
+  a.find(".close").click();
+  await until(
+    () => a.button("My recipes")?.getAttribute("aria-pressed") === "true",
+  );
+  const tiles = () =>
+    [...a.w.document.querySelectorAll(".tile strong")].map(
+      (x) => x.textContent,
+    );
+  assert.deepEqual(tiles(), ["House pour", "A variation"]);
+  a.find(".tile").click();
+  await until(() => a.button("Restore original"));
+  a.button("Restore original").click();
+  await until(() => a.find(".banner h2").textContent === "Old Fashioned");
+  assert.equal(a.find(".ingredient b").textContent, "45 ml");
+  assert.equal(a.find("textarea").value, "More ice");
+  assert.ok(a.find(".banner .liked"));
+  a.find(".close").click();
+  await until(() => !a.find(".banner"));
+  assert.deepEqual(tiles(), ["A variation"]);
+  a.find(".tile").click();
+  await until(() => a.button("Edit recipe"));
+  assert.equal(a.find(".ingredient b").textContent, "60 ml");
+  a.button("Edit recipe").click();
+  await until(() => a.button("Cancel"));
+  typeValue(a, '[aria-label="Amount 1"]', "20");
+  a.button("Cancel").click();
+  await until(() => a.button("Edit recipe"));
+  assert.equal(a.find(".ingredient b").textContent, "60 ml");
+  a.button("Edit recipe").click();
+  await until(() => a.button("Cancel"));
+  typeValue(a, '[aria-label="Amount 1"]', "30");
+  a.button("Save changes").click();
+  await until(() => a.button("Delete recipe"));
+  const saved = JSON.parse(a.w.localStorage.getItem("fox.device.v2"));
+  assert.equal(saved.imports.length, 1);
+  assert.equal(saved.imports[0].items[0].q, 30);
+  assert.deepEqual(saved.overrides, []);
+  assert.equal(a.requests.length, 0);
+});
+
+test("hiding affects just this profile, including highlights, favourites, and shopping suggestions", async (t) => {
+  const device = structuredClone(seed);
+  device.people[0].fav = ["drink-001"];
+  const a = await openCabinet(t, { device });
+  a.button("View recipe").click();
+  await until(() => a.button("Hide recipe"));
+  a.button("Hide recipe").click();
+  await until(() => a.find("h1").textContent !== "Old Fashioned");
+  a.button("Shopping").click();
+  await until(() => a.find("main h2"));
+  const suggestions = [
+    ...a.w.document.querySelectorAll("main .line small"),
+  ].flatMap((el) => el.textContent.split(", "));
+  assert.ok(!suggestions.includes("Old Fashioned"));
+  a.button("Favourites").click();
+  await until(() => a.find("main h2")?.textContent.startsWith("Favourites"));
+  assert.equal(a.find(".tile"), null);
+  await a.settings();
+  assert.deepEqual(a.exported().people[0].hidden, ["drink-001"]);
+  assert.equal(a.exported().people[1].hidden, undefined);
+  a.button("Guest").click();
+  await until(() => a.name().value === "Guest");
+  a.find(".close").click();
+  a.button("Home").click();
+  await until(() => a.find("h1")?.textContent === "Old Fashioned");
+  await a.settings();
+  a.button("Host").click();
+  await until(() => a.name().value === "Host");
+  a.find(".close").click();
+  a.button("Explore").click();
+  await until(() => a.button("Hidden"));
+  a.button("Hidden").click();
+  await until(() => a.button("Show recipe"));
+  assert.equal(a.find(".tile strong").textContent, "Old Fashioned");
+  a.button("Show recipe").click();
+  await until(() => !a.button("Hidden"));
+  a.button("Favourites").click();
+  await until(() => a.w.document.querySelectorAll(".tile").length === 1);
+  assert.equal(a.find(".tile strong").textContent, "Old Fashioned");
+});
+
+test("a fully hidden menu has a recovery path and restoring an old backup clears newer edits", async (t) => {
+  const { default: catalogue } = await import("../src/drinks.json", {
+    with: { type: "json" },
+  });
+  const device = structuredClone(seed);
+  device.people[0].hidden = catalogue.map((d) => d.id);
+  device.overrides = [
+    {
+      id: "drink-001",
+      name: "New recipe",
+      finish: "Mint",
+      items: catalogue[0].items,
+      steps: ["Stir."],
+    },
+  ];
+  const a = await openCabinet(t, { device });
+  a.button("View hidden recipes").click();
+  await until(() => a.find(".unhide"));
+  assert.equal(a.find(".tile strong").textContent, "New recipe");
+  await a.settings();
+  a.restore(seed);
+  await until(() => a.exported().overrides === undefined);
+  assert.deepEqual(a.exported(), seed);
+  a.find(".close").click();
+  a.button("Home").click();
+  await until(() => a.find("h1")?.textContent === "Old Fashioned");
+});
+
+test("member recipe changes and hidden IDs save under separate revisions without a scan", async (t) => {
+  const a = await openCabinet(t, { signed: true });
+  await until(() => a.find("button.sync"));
+  a.button("View recipe").click();
+  await until(() => a.button("Edit recipe"));
+  a.button("Edit recipe").click();
+  await until(() => a.button("Cancel"));
+  typeValue(a, '[aria-label="Amount 1"]', "65");
+  a.button("Save changes").click();
+  await until(() => a.button("Hide recipe"));
+  a.button("Hide recipe").click();
+  await until(() => !a.find(".banner"));
+  await a.settings();
+  assert.deepEqual(a.exported().personal.hidden, ["drink-001"]);
+  a.button("Save changes").click();
+  await until(() => a.status() === "Changes saved.");
+  assert.deepEqual(
+    a.writes.map((x) => [x.scope, x.rev]),
+    [
+      ["cabinet", 1],
+      ["personal", 3],
+    ],
+  );
+  assert.equal(a.writes[0].data.overrides[0].items[0].q, 65);
+  assert.equal(a.writes[0].data.hidden, undefined);
+  assert.equal(a.writes[1].data.overrides, undefined);
+  assert.equal(a.scans.length, 0);
+  assert.equal(a.w.localStorage.length, 0);
 });

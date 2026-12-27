@@ -351,3 +351,45 @@ test("explicit legacy mapping, dry run, rollback, idempotency and restore preser
   await assert.rejects(migrate(db, backup, [one.id, two.id]));
   assert.deepEqual(await read(first), restored);
 });
+
+test("recipe edits use the shared revision while hidden IDs stay private to each member", async () => {
+  const { cabinet, personal } = await read(first);
+  const change = {
+    id: "drink-001",
+    name: "Old Fashioned",
+    items: [{ name: "Bourbon", unit: "ml", q: 50 }],
+    steps: ["Stir."],
+    finish: "Orange",
+  };
+  const shared = { ...cabinet.data, overrides: [change] };
+  const prefs = { ...personal.data, hidden: [change.id] };
+  assert.equal((await put(first, "cabinet", shared)).status, 200);
+  assert.equal((await put(second, "cabinet", cabinet.data)).status, 409);
+  assert.equal((await put(first, "personal", prefs)).status, 200);
+  assert.deepEqual((await read(first)).personal.data, prefs);
+  const other = await read(second);
+  assert.deepEqual(other.cabinet.data, shared);
+  assert.equal(other.personal.data.hidden, undefined);
+  assert.equal(
+    (await put(second, "cabinet", { ...shared, hidden: [change.id] }, 1))
+      .status,
+    400,
+  );
+  assert.equal(
+    (
+      await put(
+        second,
+        "cabinet",
+        { ...shared, overrides: [{ ...change, owner: "one" }] },
+        1,
+      )
+    ).status,
+    400,
+  );
+  assert.equal(
+    (await put(second, "cabinet", { ...shared, overrides: [] }, 1)).status,
+    200,
+  );
+  assert.deepEqual((await read(first)).cabinet.data.overrides, []);
+  assert.deepEqual((await read(first)).personal.data.hidden, [change.id]);
+});

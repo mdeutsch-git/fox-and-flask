@@ -4,6 +4,7 @@ import { units } from "./import.ts";
 export type Entry = { name: string; q: number; unit: string };
 export type Drink = {
   id: string;
+  baseId?: string;
   steps?: string[];
   name: string;
   pic: number;
@@ -16,12 +17,21 @@ export type Drink = {
 };
 export type Profile = {
   name: string;
+  hidden?: string[];
   fav: string[];
   ratings: Record<string, number>;
   notes: Record<string, string>;
   history: string[];
 };
-export type Cabinet = { stock: string[]; list: string[]; imports: Drink[] };
+export type RecipeEdit = Pick<Drink, "id" | "name" | "items" | "finish"> & {
+  steps: string[];
+};
+export type Cabinet = {
+  stock: string[];
+  list: string[];
+  imports: Drink[];
+  overrides?: RecipeEdit[];
+};
 export type Bar = Cabinet & { people: Profile[] };
 export const profile = (name: string): Profile => ({
   name,
@@ -66,9 +76,25 @@ export function exact(
 const importedId = (id: string) =>
   /^(import-[a-f0-9-]{36}|legacy-.+)$/s.test(id);
 const recipeId = (id: string) => /^drink-\d{3}$/.test(id) || importedId(id);
+const originals = new Map(catalogue.map((d) => [d.id, d]));
+export function original(id: string): Drink | undefined {
+  return originals.get(id);
+}
+const optional = (x: Record<string, unknown>, key: string) =>
+  Object.hasOwn(x, key) ? [key] : [];
 export function validProfile(p: unknown, requireIds = false): p is Profile {
   return (
-    exact(p, ["name", "fav", "history", "notes", "ratings"]) &&
+    record(p) &&
+    exact(p, [
+      "name",
+      "fav",
+      "history",
+      "notes",
+      "ratings",
+      ...optional(p, "hidden"),
+    ]) &&
+    (p.hidden === undefined ||
+      (strings(p.hidden) && p.hidden.every(recipeId))) &&
     text(p.name) &&
     strings(p.fav) &&
     strings(p.history) &&
@@ -90,68 +116,87 @@ export function validProfile(p: unknown, requireIds = false): p is Profile {
   );
 }
 
-function validImports(items: unknown, legacy: boolean) {
-  if (!Array.isArray(items)) return false;
+function validContents(d: Record<string, unknown>) {
+  return (
+    text(d.name) &&
+    text(d.finish) &&
+    strings(d.steps) &&
+    d.steps.length > 0 &&
+    Array.isArray(d.items) &&
+    d.items.length > 0 &&
+    d.items.length <= 30 &&
+    d.items.every(
+      (i: unknown) =>
+        exact(i, ["name", "q", "unit"]) &&
+        text(i.name) &&
+        text(i.unit) &&
+        units.includes(i.unit) &&
+        typeof i.q === "number" &&
+        Number.isFinite(i.q) &&
+        i.q > 0 &&
+        i.q <= 300000,
+    )
+  );
+}
+
+// Always reserve catalogue names, so restoring an original cannot create a duplicate.
+function validRecipes(imports: unknown, overrides: unknown, legacy: boolean) {
+  if (!Array.isArray(imports) || !Array.isArray(overrides)) return false;
   const names = new Set(catalogue.map((d) => d.name.toLowerCase()));
   const ids = new Set<string>();
-  return items.every((d: unknown) => {
-    if (!record(d)) return false;
+  const contents = ["name", "finish", "steps", "items"];
+  for (const d of overrides) {
+    if (
+      !exact(d, ["id", ...contents]) ||
+      !text(d.id) ||
+      ids.has(d.id) ||
+      !validContents(d) ||
+      !text(d.name)
+    )
+      return false;
+    const base = original(d.id);
+    const name = d.name.trim().toLowerCase();
+    if (!base || (name !== base.name.toLowerCase() && names.has(name)))
+      return false;
+    names.add(name);
+    ids.add(d.id);
+  }
+  return imports.every((d: unknown) => {
+    if (!record(d) || !text(d.name) || !validContents(d)) return false;
     const fields = [
-      "name",
+      ...contents,
       "kind",
       "source",
       "method",
       "taste",
-      "finish",
       "pic",
-      "items",
-      "steps",
+      ...optional(d, "baseId"),
     ];
-    if (!legacy || d.id !== undefined) {
-      if (!text(d.id) || !importedId(d.id) || ids.has(d.id)) return false;
-      ids.add(d.id);
-      fields.push("id");
-    }
-    if (
-      !exact(d, fields) ||
-      !text(d.name) ||
-      names.has(d.name.trim().toLowerCase())
-    )
-      return false;
-    names.add(d.name.trim().toLowerCase());
+    const name = d.name.trim().toLowerCase();
+    if (names.has(name)) return false;
+    names.add(name);
+    const id = legacy && d.id === undefined ? "legacy-" + d.name : d.id;
+    if (!text(id) || !importedId(id) || ids.has(id)) return false;
+    ids.add(id);
     return (
+      exact(d, [...fields, ...optional(d, "id")]) &&
+      (d.baseId === undefined || (text(d.baseId) && originals.has(d.baseId))) &&
       d.kind === "Imported" &&
       d.source === "imported" &&
       d.method === "custom" &&
       d.taste === "Custom" &&
-      d.pic === 5 &&
-      text(d.finish) &&
-      strings(d.steps) &&
-      d.steps.length > 0 &&
-      Array.isArray(d.items) &&
-      d.items.length > 0 &&
-      d.items.length <= 30 &&
-      d.items.every(
-        (i: unknown) =>
-          exact(i, ["name", "q", "unit"]) &&
-          text(i.name) &&
-          text(i.unit) &&
-          units.includes(i.unit) &&
-          typeof i.q === "number" &&
-          Number.isFinite(i.q) &&
-          i.q > 0 &&
-          i.q <= 300000,
-      )
+      d.pic === 5
     );
   });
 }
 
 export function validCabinet(x: unknown): x is Cabinet {
   return (
-    exact(x, ["stock", "list", "imports"]) &&
+    record(x) &&
+    exact(x, ["stock", "list", "imports", ...optional(x, "overrides")]) &&
     strings(x.stock) &&
     strings(x.list) &&
-    validImports(x.imports, false)
+    validRecipes(x.imports, x.overrides === undefined ? [] : x.overrides, false)
   );
 }
 
@@ -165,11 +210,16 @@ export function valid(x: unknown): x is Backup {
       "stock",
       "list",
       "people",
+      ...optional(x, "overrides"),
       ...(x.imports === undefined ? [] : ["imports"]),
     ]) &&
     strings(x.stock) &&
     strings(x.list) &&
-    (x.imports === undefined || validImports(x.imports, true)) &&
+    validRecipes(
+      x.imports === undefined ? [] : x.imports,
+      x.overrides === undefined ? [] : x.overrides,
+      true,
+    ) &&
     Array.isArray(x.people) &&
     x.people.length === 2 &&
     x.people.every((p) => validProfile(p))
@@ -190,16 +240,23 @@ export function restoreDevice(x: unknown): Bar {
     Object.fromEntries(Object.entries(dict).map(([k, v]) => [ref(k), v]));
   const people = x.people.map((p) => ({
     name: p.name,
+    ...(p.hidden && { hidden: p.hidden }),
     fav: p.fav.map(ref),
     history: p.history.map(ref),
     notes: remap(p.notes),
     ratings: remap(p.ratings),
   }));
-  return { stock: x.stock, list: x.list, imports, people };
+  return {
+    stock: x.stock,
+    list: x.list,
+    imports,
+    people,
+    ...(x.overrides && { overrides: x.overrides }),
+  };
 }
 
-export function cabinetOf({ stock, list, imports }: Bar): Cabinet {
-  return { stock, list, imports };
+export function cabinetOf({ stock, list, imports, overrides }: Bar): Cabinet {
+  return { stock, list, imports, ...(overrides && { overrides }) };
 }
 export function missing(d: Drink, s: string[]) {
   return d.items
