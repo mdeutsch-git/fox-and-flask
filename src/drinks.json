@@ -40,22 +40,27 @@
     "items": [
       {
         "name": "Mezcal",
-        "q": 60.0,
-        "unit": "ml"
+        "q": 1.5,
+        "unit": "oz"
       },
       {
         "name": "Lime",
-        "q": 30.0,
-        "unit": "ml"
+        "q": 0.75,
+        "unit": "oz"
       },
       {
         "name": "Agave",
-        "q": 15.0,
-        "unit": "ml"
+        "q": 1.0,
+        "unit": "tsb"
+      },
+      {
+        "name": "Cointreau",
+        "q": 0.75,
+        "unit": "oz"
       }
     ],
     "finish": "Half salt rim",
-    "source": "tommys-margarita",
+    "source": "",
     "kind": "House"
   },
   {
