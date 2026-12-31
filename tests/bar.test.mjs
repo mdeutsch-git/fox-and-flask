@@ -42,6 +42,10 @@ const photo =
   "data:image/jpeg;base64," +
   Buffer.from([255, 216, 255, 224, 255, 217]).toString("base64");
 const db = new PGlite();
+const initialMigration = await readFile(
+  "netlify/database/migrations/0001_fox_household.sql",
+  "utf8",
+);
 const key = await generateKeyPair("RS256");
 async function token(claims = {}, signer = key.privateKey) {
   return new SignJWT({
@@ -65,7 +69,7 @@ const first = await token(),
 let calls, queries, unavailable, timeout;
 before(async (t) => {
   process.env = { ...process.env, ...env };
-  await db.exec(await readFile("db/schema.sql", "utf8"));
+  await db.exec(initialMigration);
   const pool = getDatabase().pool;
   t.mock.method(
     Object.getPrototypeOf(pool),
@@ -127,6 +131,20 @@ const member = async (t) =>
 const put = (t, scope, data, rev = 0) =>
   request(bar, t, "PUT", JSON.stringify({ scope, data, rev }));
 const upload = (t, data = photo) => request(scan, t, "POST", data);
+
+test("the initial Netlify migration matches the manual schema and preserves an existing cabinet", async () => {
+  const manual = await readFile("db/schema.sql", "utf8");
+  const sql = (text) => text.replace(/^--.*$/gm, "").trim();
+  assert.equal(sql(manual), `BEGIN;\n${sql(initialMigration)}\nCOMMIT;`);
+
+  await db.exec(`UPDATE fox_cabinet SET rev = 7,
+    data = '{"stock":["Lime"],"list":[],"imports":[]}' WHERE id = 1`);
+  await db.transaction((tx) => tx.exec(initialMigration));
+  const { rows } = await db.query("SELECT id, rev, data FROM fox_cabinet");
+  assert.deepEqual(rows, [
+    { id: 1, rev: 7, data: { stock: ["Lime"], list: [], imports: [] } },
+  ]);
+});
 
 test("both endpoints require signed, unexpired API access tokens from the configured SPA", async () => {
   for (const bad of [
