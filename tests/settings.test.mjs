@@ -379,9 +379,16 @@ test("cancelled sign-in and unapproved accounts retain guest access without redi
 });
 
 test("membership errors distinguish service failures from connectivity without displaying raw responses", async (t) => {
-  const failure = (code) => () =>
-    Response.json({ code, error: "private details" }, { status: 503 });
+  const failure =
+    (code, status = 503) =>
+    () =>
+      Response.json({ code, error: "private details" }, { status });
   for (const [membership, expected] of [
+    [failure("google_claims", 403), /Post Login Action/],
+    [failure("email_not_approved", 403), /BAR_EMAILS/],
+    [failure("binding_changed", 403), /existing membership/],
+    [failure("site_origin", 403), /household site directly/],
+    [failure("private details", 403), /Household access was denied/],
     [failure("auth_config"), /Netlify bar function log/],
     [failure("signing_keys"), /Auth0 signing keys/],
     [failure("database_config"), /database isn’t connected/],

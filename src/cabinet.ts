@@ -26,11 +26,23 @@ const localOnly: Bar = {
 
 async function membershipError(response: Response) {
   if (response.status === 401) return "Session expired. Sign in again.";
-  if (response.status === 403)
-    return "This account is not approved for the household. Sign out and choose an approved Google account, or ask the owner to check access.";
+  // Use only known error codes. Proxies may return HTML or internal details.
+  const body = await response.json().catch(() => null);
+  if (response.status === 403) {
+    switch (body?.code) {
+      case "google_claims":
+        return "Auth0 didn’t send verified Google account details. Ask the owner to check the Post Login Action, then sign out and sign in again.";
+      case "email_not_approved":
+        return "This Google email isn’t on the household list. Sign out and choose an approved account, or ask the owner to check BAR_EMAILS in Netlify.";
+      case "binding_changed":
+        return "This sign-in conflicts with an existing membership. Ask the owner to review the original account before switching to Google.";
+      case "site_origin":
+        return "Open the household site directly and sign in again.";
+      default:
+        return "Household access was denied. Ask the owner to check the Auth0 Post Login Action and the approved email list.";
+    }
+  }
   if (response.status === 503) {
-    // Use only known error codes. Proxies may return HTML or internal details.
-    const body = await response.json().catch(() => null);
     switch (body?.code) {
       case "auth_config":
         return "Household sign-in is misconfigured. Check the Netlify bar function log for missing or invalid settings.";

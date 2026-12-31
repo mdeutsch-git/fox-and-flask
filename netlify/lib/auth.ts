@@ -43,7 +43,11 @@ export async function verify(request: Request): Promise<Identity | Response> {
     (request.method !== "GET" || origin !== null) &&
     origin !== new URL(request.url).origin
   )
-    return failure(403, "Use the household site for this request.");
+    return failure(
+      403,
+      "Use the household site for this request.",
+      "site_origin",
+    );
 
   const config = authConfig();
   if (!config) return unavailable("auth_config");
@@ -75,10 +79,19 @@ export async function verify(request: Request): Promise<Identity | Response> {
     if (
       payload[ns + "/provider"] !== "google-oauth2" ||
       payload[ns + "/email_verified"] !== true ||
-      !email ||
-      !allowed.includes(email)
+      !email
     )
-      return failure(403, "This account is not approved for the household.");
+      return failure(
+        403,
+        "Verified Google account details are missing.",
+        "google_claims",
+      );
+    if (!allowed.includes(email))
+      return failure(
+        403,
+        "This account is not approved for the household.",
+        "email_not_approved",
+      );
     return { issuer, subject, email };
   } catch (error) {
     if (
@@ -125,6 +138,7 @@ async function findOrCreateMember({ issuer, subject, email }: Identity) {
     return failure(
       403,
       "Account binding changed. Ask the household owner to review it.",
+      "binding_changed",
     );
   await sql`INSERT INTO fox_personal (member_id) VALUES (${member.id}) ON CONFLICT DO NOTHING`;
   return { id: member.id as string, sql };

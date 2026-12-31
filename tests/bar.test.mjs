@@ -289,6 +289,36 @@ test("membership distinguishes a disconnected database, a missing table and a fa
   assert.equal(calls, 0);
 });
 
+test("membership separates missing Google claims from an unapproved address without exposing account details", async () => {
+  for (const [bearer, headers, expected] of [
+    [first, { origin: "https://other.test" }, "site_origin"],
+    [await token({ [ns + "/provider"]: undefined }), {}, "google_claims"],
+    [await token({ [ns + "/email_verified"]: false }), {}, "google_claims"],
+    [await token({ [ns + "/email"]: undefined }), {}, "google_claims"],
+    [
+      await token({ [ns + "/email"]: "outside@example.test" }),
+      {},
+      "email_not_approved",
+    ],
+  ]) {
+    const response = await request(
+      bar,
+      bearer,
+      "GET",
+      undefined,
+      headers,
+      "?membership",
+    );
+    assert.equal(response.status, 403);
+    assert.match(response.headers.get("cache-control"), /no-store/);
+    const body = await response.json();
+    assert.equal(body.code, expected);
+    assert.doesNotMatch(JSON.stringify(body), /@|google-oauth2|Bearer/);
+  }
+  assert.equal(queries, 0);
+  assert.equal(calls, 0);
+});
+
 test("old email tokens cannot open a cabinet or scan, and Google cannot inherit an email membership", async () => {
   for (const bad of [
     await token({ sub: "email|one", [ns + "/provider"]: undefined }),
@@ -304,6 +334,7 @@ test("old email tokens cannot open a cabinet or scan, and Google cannot inherit 
     [issuer, "email|existing", "first@example.test"],
   );
   assert.equal((await request(bar, first, "GET")).status, 403);
+  assert.equal((await member(first)).code, "binding_changed");
   assert.equal((await upload(first)).status, 403);
   assert.deepEqual((await db.query("SELECT subject FROM fox_members")).rows, [
     { subject: "email|existing" },
@@ -415,6 +446,22 @@ test("two members share reviewed imports but read and update only their own reco
     ).status,
     400,
   );
+});
+
+test("a serialized empty membership flag works with sync off and still requires approval", async () => {
+  delete process.env.BAR_SYNC;
+  const check = (bearer) =>
+    request(bar, bearer, "GET", undefined, {}, "?membership=");
+  assert.equal((await check(null)).status, 401);
+  assert.equal(
+    (await check(await token({ [ns + "/provider"]: undefined }))).status,
+    403,
+  );
+  assert.equal(queries, 0);
+  const expected = await member(first);
+  assert.equal(expected.sync, false);
+  assert.deepEqual(await (await check(first)).json(), expected);
+  assert.equal((await request(bar, first, "GET")).status, 403);
 });
 
 test("concurrent scan reservations enforce a per-member UTC cap with sync disabled", async () => {
