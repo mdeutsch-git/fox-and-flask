@@ -140,7 +140,7 @@ Replace `YOUR_AUTH0_DOMAIN` with the Auth0 host from step 1. The current live si
 | `VITE_AUTH0_DOMAIN` | Builds | `YOUR_AUTH0_DOMAIN` (host only) |
 | `VITE_AUTH0_CLIENT_ID` | Builds | `YOUR_SPA_CLIENT_ID` |
 | `VITE_AUTH0_AUDIENCE` | Builds | `https://bartender.deutschlan.ca/api` |
-| `AUTH0_ISSUER` | Functions | `https://YOUR_AUTH0_DOMAIN/` (include the final slash) |
+| `AUTH0_ISSUER` | Functions | `https://dev-kb0rpcmphxitnm6q.us.auth0.com/` for production. Use `https://YOUR_AUTH0_DOMAIN/` for other tenants. |
 | `AUTH0_AUDIENCE` | Functions | `https://bartender.deutschlan.ca/api` |
 | `AUTH0_CLIENT_ID` | Functions | `YOUR_SPA_CLIENT_ID` |
 | `AUTH0_CLAIM_NAMESPACE` | Functions | `https://bartender.deutschlan.ca/claims` (no final slash) |
@@ -155,6 +155,12 @@ Replace `YOUR_AUTH0_DOMAIN` with the Auth0 host from step 1. The current live si
 
 **Shared cabinet.** Add the second approved address to `BAR_EMAILS`, set `BAR_SYNC=yes` and redeploy the preview. If migrating an old cabinet, follow [the migration instructions](#optional-migration-of-a-legacy-two-profile-cabinet) before saving edits. Otherwise save a test recipe with **Settings → Save changes**. Sign in as the second member on another device and select **Refresh**. Check the shared recipe appears and the first member's notes stay private. Keep scans disabled until the spending limit is ready.
 
+#### Troubleshoot sign-in
+
+If Google returns you to the app but your household doesn't load, open **Account settings → Retry shared cabinet**. In the browser's **Network** panel, filter for `bar?membership` and note the HTTP status and any `code` in the JSON response. Never share request headers, tokens or a network export. Opening the endpoint in a new tab omits the access token and returns 401.
+
+Older builds say “Could not verify membership. Retry when online.” for any HTTP error other than 401 or 403. For a 503 without a code, first check the five function settings from `AUTH0_ISSUER` through `BAR_EMAILS` in the affected deploy context. Keep the final slash on the issuer and leave it off the claim namespace. Confirm the published deploy includes the latest values. Next check that the [database branch](https://docs.netlify.com/build/data-and-storage/netlify-database/dashboard/) for that deploy has both `fox_members` and `fox_personal`. Membership requires PostgreSQL even with sync and photo imports disabled. No manual member insert is needed.
+
 | Symptom | First check |
 | --- | --- |
 | Settings still shows **Device mode** | Check all three `VITE_AUTH0_*` build values, leave `VITE_LOCAL` unset and rebuild the intended context. Reopen the app after the new service worker activates. |
@@ -164,7 +170,11 @@ Replace `YOUR_AUTH0_DOMAIN` with the Auth0 host from step 1. The current live si
 | Google reports `redirect_uri_mismatch` | Verify the OAuth web client in Google Cloud uses the Auth0 callback from [step 3](#3-connect-google-to-auth0), including `/login/callback`. |
 | Membership returns 401 after login | Check the issuer, audience, RS256 signing, SPA Client ID and token renewal. A signed-out 401 is expected. |
 | Membership returns 403 | Check the Google account, Action deployment and three Action secrets, verified Google claims, `BAR_EMAILS` and any prior email identity in `fox_members`. Sign out and sign in again after changing the Action. |
-| Membership returns 503 | Check the function variables, Netlify database branch and schema. Membership needs PostgreSQL even when sync is off. |
+| 503 · `auth_config` | In [Cloud compute → Functions → bar](https://docs.netlify.com/build/functions/logs/), look for “Check household settings in Netlify” after a retry. The log lists only missing or invalid variable names. Correct the values for this deploy context and [redeploy after review](https://docs.netlify.com/build/functions/environment-variables/). |
+| 503 · `signing_keys` | Verify the tenant host in `AUTH0_ISSUER` against `VITE_AUTH0_DOMAIN`. Retry after the tenant's signing keys are available. |
+| 503 · `database_config` | Check that Netlify Database is attached to the project for this deploy. Netlify manages the connection. See [database troubleshooting](https://docs.netlify.com/build/data-and-storage/netlify-database/troubleshooting/). |
+| 503 · `database_schema` | Check the deploy's migration log and [step 5](#5-prepare-the-existing-netlify-database) for missing tables or columns. Use the production branch for `bartender.deutschlan.ca`. |
+| 503 · `database_unavailable` | Check database availability and usage limits. Retry when available. Leave existing member records intact. |
 
 ### 7. Optional Tetrate photo imports
 
@@ -201,6 +211,7 @@ The transaction requires untouched destination revisions. It converts recipe-nam
 | Initial recipe editor release | Clean npm install, 35 tests and production build passed. Vite reported dependency directive and bundle size warnings. |
 | Device-mode review of `8f7d1f1` | The live JS and CSS matched the Node 24 build. Offline reload, manual entry and local stock changes passed in Chrome. The Netlify badge intercepted mobile navigation taps. 34 of 35 local tests passed. The Mezcal Margarita's `tsb` unit blocked edits and copies. |
 | Google sign-in | All 42 tests and the Node 24 build passed locally. Mobile Chrome with the real Auth0 SDK and simulated OAuth and function responses verified Google redirects, PKCE, error handling, account sign-out and return to the scan picker without uploading a photo. |
+| Membership troubleshooting | All 47 tests and the Node 24 build passed locally. The Netlify Database emulator reproduced the old 503 for an omitted issuer slash and a missing schema. After migration the updated function returned 200 twice for the same test member with one personal profile. Browser tests simulated service errors and recovery on retry. Hosted sign-in still needs verification. |
 | Netlify migration | CLI 27.33.0 applied the migration to two disposable local databases. A fresh install created five tables and one cabinet, a second run skipped the migration, and an existing manual installation kept its stock and revision. The Node 24 build passed. 35 of 36 tests passed with the same Mezcal Margarita failure. Hosted migration verification is pending. |
 | Functions | Netlify Dev served both endpoints locally with HTTP 401 and private no-store headers for missing credentials. |
 | Simulated | Local RS256 keys, mocked JWKS, router and SDK responses, and disposable PGlite PostgreSQL verified invalid tokens, eligibility, isolation, revision conflicts, concurrent quota requests, migration rollback and repeat import. PGlite serializes database execution. |

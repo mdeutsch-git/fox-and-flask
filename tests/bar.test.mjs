@@ -99,6 +99,8 @@ before(async (t) => {
   );
   const jwk = await exportJWK(key.publicKey);
   t.mock.method(globalThis, "fetch", async (url, options) => {
+    if (String(url) === "https://outage.test/.well-known/jwks.json")
+      return new Response("upstream details", { status: 502 });
     if (String(url) === issuer + ".well-known/jwks.json")
       return Response.json({ keys: [{ ...jwk, kid: "test", alg: "RS256" }] });
     calls++;
@@ -208,6 +210,82 @@ test("both endpoints require signed, unexpired API access tokens from the config
     }
   }
   assert.equal(queries, 0);
+  assert.equal(calls, 0);
+});
+
+test("an omitted slash in the issuer setting still requires the exact Auth0 issuer in signed tokens", async () => {
+  process.env.AUTH0_ISSUER = " https://tenant.test ";
+  const { id } = await member(first);
+  assert.ok(id);
+  const wrong = await token({ iss: "https://tenant.test" });
+  assert.equal((await request(bar, wrong, "GET")).status, 401);
+  process.env.AUTH0_ISSUER = issuer;
+  assert.equal((await member(first)).id, id);
+});
+
+test("configuration and signing key failures stop before membership and expose no values", async (t) => {
+  const log = t.mock.method(console, "error", () => {});
+  const check = async (code) => {
+    const r = await request(bar, first, "GET", undefined, {}, "?membership");
+    assert.equal(r.status, 503);
+    assert.match(r.headers.get("cache-control"), /no-store/);
+    assert.deepEqual(await r.json(), {
+      error: "Household service unavailable. Try again later.",
+      code,
+    });
+  };
+  Object.assign(process.env, {
+    AUTH0_ISSUER: "https://tenant.test/unexpected",
+    AUTH0_AUDIENCE: clientId,
+    AUTH0_CLAIM_NAMESPACE: ns + "/",
+    BAR_EMAILS: " , ",
+  });
+  await check("auth_config");
+  assert.deepEqual(log.mock.calls[0].arguments, [
+    "Check household settings in Netlify",
+    "AUTH0_ISSUER, AUTH0_AUDIENCE, AUTH0_CLAIM_NAMESPACE, BAR_EMAILS",
+  ]);
+  Object.assign(process.env, env);
+  delete process.env.AUTH0_CLIENT_ID;
+  await check("auth_config");
+  assert.equal(log.mock.calls[1].arguments[1], "AUTH0_CLIENT_ID");
+  Object.assign(process.env, env, { AUTH0_ISSUER: "https://outage.test/" });
+  await check("signing_keys");
+  assert.equal(log.mock.callCount(), 2);
+  assert.equal(queries, 0);
+  assert.equal(calls, 0);
+});
+
+test("membership distinguishes a disconnected database, a missing table and a failed query", async () => {
+  // A fresh function instance has no cached pool.
+  const { membership } = await import("../netlify/lib/auth.ts?cold-start");
+  delete process.env.NETLIFY_DB_URL;
+  const missing = await membership({
+    issuer,
+    subject: "one",
+    email: "first@example.test",
+  });
+  assert.equal(missing.status, 503);
+  assert.equal((await missing.json()).code, "database_config");
+  process.env.NETLIFY_DB_URL = env.NETLIFY_DB_URL;
+  await db.exec("ALTER TABLE fox_personal RENAME TO fixture_personal");
+  try {
+    const r = await request(bar, first, "GET", undefined, {}, "?membership");
+    assert.equal(r.status, 503);
+    assert.deepEqual(await r.json(), {
+      error: "Household service unavailable. Try again later.",
+      code: "database_schema",
+    });
+  } finally {
+    await db.exec("ALTER TABLE fixture_personal RENAME TO fox_personal");
+  }
+  unavailable = "fox_members";
+  assert.deepEqual(await member(first), {
+    error: "Household service unavailable. Try again later.",
+    code: "database_unavailable",
+  });
+  unavailable = false;
+  assert.ok((await member(first)).id);
   assert.equal(calls, 0);
 });
 

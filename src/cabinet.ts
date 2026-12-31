@@ -24,6 +24,29 @@ const localOnly: Bar = {
   people: [profile("Member")],
 };
 
+async function membershipError(response: Response) {
+  if (response.status === 401) return "Session expired. Sign in again.";
+  if (response.status === 403)
+    return "This account is not approved for the household. Sign out and choose an approved Google account, or ask the owner to check access.";
+  if (response.status === 503) {
+    // Use only known error codes. Proxies may return HTML or internal details.
+    const body = await response.json().catch(() => null);
+    switch (body?.code) {
+      case "auth_config":
+        return "Household sign-in is misconfigured. Check the Netlify bar function log for missing or invalid settings.";
+      case "signing_keys":
+        return "The household service couldn’t load Auth0 signing keys. Retry in a moment.";
+      case "database_config":
+        return "The household database isn’t connected. Check the Netlify database for this deploy.";
+      case "database_schema":
+        return "The household database is missing a table or column. Check the Netlify migration for this deploy.";
+      case "database_unavailable":
+        return "The household database couldn’t verify membership. Retry in a moment or check database availability in Netlify.";
+    }
+  }
+  return `Could not verify membership (HTTP ${response.status}). Retry or check the Netlify bar function.`;
+}
+
 function load() {
   try {
     const stored =
@@ -127,15 +150,14 @@ export function useCabinet(
   }
 
   async function checkMember() {
-    const response = await request(url + "?membership");
-    if (!response.ok)
-      throw Error(
-        response.status === 403
-          ? "This account is not approved for the household. Sign out and choose an approved Google account, or ask the owner to check access."
-          : response.status === 401
-            ? "Session expired. Sign in again."
-            : "Could not verify membership. Retry when online.",
-      );
+    const response = await request(url + "?membership").catch((error) => {
+      if (error instanceof TypeError)
+        throw Error(
+          "Could not reach the household service. Check your connection and retry.",
+        );
+      throw error;
+    });
+    if (!response.ok) throw Error(await membershipError(response));
     const data = await response.json();
     if (
       !data?.id ||

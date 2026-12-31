@@ -67,6 +67,7 @@ async function openCabinet(
     device,
     sync = true,
     approved = true,
+    membership,
     save,
     upload,
     online = true,
@@ -124,10 +125,12 @@ async function openCabinet(
     assert.equal(options.cache, "no-store");
     assert.equal(options.credentials, "omit");
     requests.push(url.split("/").at(-1));
-    if (url.endsWith("?membership"))
+    if (url.endsWith("?membership")) {
+      if (membership) return membership(w);
       return approved
         ? Response.json({ email: "first@example.test", id: "one", sync })
         : Response.json({}, { status: 403 });
+    }
     if (url.endsWith("scan")) {
       scans.push(options);
       return upload(options);
@@ -373,6 +376,60 @@ test("cancelled sign-in and unapproved accounts retain guest access without redi
   await b.addRecipe();
   assert.ok(b.button("Enter manually"));
   assert.equal(b.find("input[capture]"), null);
+});
+
+test("membership errors distinguish service failures from connectivity without displaying raw responses", async (t) => {
+  const failure = (code) => () =>
+    Response.json({ code, error: "private details" }, { status: 503 });
+  for (const [membership, expected] of [
+    [failure("auth_config"), /Netlify bar function log/],
+    [failure("signing_keys"), /Auth0 signing keys/],
+    [failure("database_config"), /database isn’t connected/],
+    [failure("database_schema"), /missing a table or column/],
+    [failure("database_unavailable"), /database availability/],
+    [failure("private details"), /HTTP 503/],
+    [() => new Response("private details", { status: 502 }), /HTTP 502/],
+    [() => new Response(null, { status: 401 }), /Session expired/],
+    [
+      (w) => {
+        throw new w.TypeError("private details");
+      },
+      /Check your connection/,
+    ],
+  ]) {
+    const a = await openCabinet(t, {
+      signed: true,
+      callback: { action: "open-scan" },
+      membership,
+    });
+    await until(() => a.find("[role=alert]"));
+    const message = a.find("[role=alert]").textContent;
+    assert.match(message, expected);
+    assert.doesNotMatch(message, /private details|Retry when online/);
+    assert.deepEqual(a.requests, ["bar?membership"]);
+    assert.equal(a.find("input[capture]"), null);
+  }
+});
+
+test("retrying after a membership outage loads the cabinet without another sign-in", async (t) => {
+  let available = false;
+  const a = await openCabinet(t, {
+    signed: true,
+    membership: () =>
+      available
+        ? Response.json({ id: "one", email: "first@example.test", sync: true })
+        : Response.json({ code: "database_unavailable" }, { status: 503 }),
+  });
+  await until(() => a.button("Account settings"));
+  a.button("Account settings").click();
+  await until(() => a.button("Retry shared cabinet"));
+  assert.match(a.status(), /database availability/);
+  available = true;
+  a.button("Retry shared cabinet").click();
+  await until(() => a.button("Refresh"));
+  assert.deepEqual(a.requests, ["bar?membership", "bar?membership", "bar"]);
+  assert.equal(a.logins.length, 0);
+  assert.equal(a.exported().owner, "one");
 });
 
 test("disabled sync still verifies membership, and scan failures leave manual entry available", async (t) => {

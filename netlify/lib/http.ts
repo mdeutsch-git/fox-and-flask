@@ -9,16 +9,16 @@ export function reply(
   });
 }
 
-export function failure(status: number, error: string) {
+export function failure(status: number, error: string, code?: string) {
   return reply(
-    { error },
+    { error, code },
     status,
     status === 401 ? { "WWW-Authenticate": "Bearer" } : {},
   );
 }
 
-export const unavailable = () =>
-  failure(503, "Household service unavailable. Try again later.");
+export const unavailable = (code?: string) =>
+  failure(503, "Household service unavailable. Try again later.", code);
 
 // Count bytes even if the sender omits Content-Length or uses a stream.
 export async function readLimited(request: Request, limit: number) {
