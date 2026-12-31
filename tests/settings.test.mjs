@@ -521,6 +521,70 @@ test("disabled sync still verifies membership, and scan failures leave manual en
   assert.equal(a.scans.length, 1);
 });
 
+test("Home replaces stocked pantry suggestions and brings them back when removed from My bar", async (t) => {
+  const device = { ...seed, stock: ["Lime"], list: ["Mint", "Lemon"] };
+  const a = await openCabinet(t, { device, online: false });
+  const suggestions = () =>
+    [
+      ...a.w.document.querySelectorAll(
+        '[aria-labelledby="pantry-heading"] button',
+      ),
+    ].map((b) => b.textContent);
+  const before = suggestions();
+  assert.equal(before.length, 8);
+  assert.ok(!before.includes("+ Lime"));
+  assert.ok(before.includes("+ Orange"));
+  a.button("+ Mint").click();
+  await until(() => !a.button("+ Mint"));
+  assert.deepEqual(suggestions(), [
+    ...before.filter((name) => name !== "+ Mint"),
+    "+ Soda water",
+  ]);
+  const saved = JSON.parse(a.w.localStorage.getItem("fox.device.v2"));
+  assert.deepEqual(saved.stock, ["Lime", "Mint"]);
+  assert.deepEqual(saved.list, ["Lemon"]);
+  await a.myBar();
+  assert.equal(a.ingredient("Mint").getAttribute("aria-pressed"), "true");
+  a.ingredient("Mint").click();
+  await until(
+    () => a.ingredient("Mint").getAttribute("aria-pressed") === "false",
+  );
+  a.button("Home").click();
+  await until(() => a.button("+ Mint"));
+  assert.deepEqual(suggestions(), before);
+  assert.equal(a.requests.length, 0);
+});
+
+test("a shared bar with one missing pantry item hides the section after the last addition", async (t) => {
+  const { default: catalogue } = await import("../src/drinks.json", {
+    with: { type: "json" },
+  });
+  const stock = [
+    ...new Set(
+      catalogue.flatMap((drink) => drink.items.map((item) => item.name)),
+    ),
+  ].filter((name) => name !== "Lemon" && name !== "Water");
+  const a = await openCabinet(t, {
+    signed: true,
+    load(shared) {
+      shared.cabinet.data.stock = stock;
+      return Response.json(shared);
+    },
+  });
+  await until(() => a.find("button.sync"));
+  assert.equal(
+    a.w.document.querySelectorAll('[aria-labelledby="pantry-heading"] button')
+      .length,
+    1,
+  );
+  a.button("+ Lemon").click();
+  await until(() => !a.find("#pantry-heading") && a.writes.length === 1);
+  assert.equal(a.find('[aria-labelledby="pantry-heading"]'), null);
+  assert.ok(a.button("Surprise me"));
+  assert.deepEqual(a.writes[0].data.stock, [...stock, "Lemon"]);
+  assert.equal(a.w.localStorage.length, 0);
+});
+
 test("stock taps serialize against acknowledged revisions and reload with the shared shopping list updated", async (t) => {
   const first = Promise.withResolvers();
   let cabinet = {

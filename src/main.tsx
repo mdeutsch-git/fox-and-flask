@@ -37,6 +37,22 @@ import "./style.css";
 const photo = (id: number) =>
   (window as any).photos?.[id] || "/" + id + ".webp";
 const unique = (a: string[]) => [...new Set(a)];
+const pantry = [
+  "Lime",
+  "Lemon",
+  "Mint",
+  "Sugar",
+  "Simple syrup",
+  "Cranberry juice",
+  "Grapefruit soda",
+  "Salt",
+  "Orange",
+  "Soda water",
+  "Ginger beer",
+  "Pineapple juice",
+  "Agave",
+  "Grapefruit juice",
+];
 const starter = [
   "Bourbon",
   "St-Germain",
@@ -145,6 +161,9 @@ function App({ session }: { session: Session }) {
   const ingredients = unique(drinks.flatMap((d) => d.items.map((i) => i.name)))
     .filter((i) => i !== "Water")
     .sort();
+  const pantrySuggestions = pantry
+    .filter((item) => !stock.includes(item) && ingredients.includes(item))
+    .slice(0, 8);
   const problem = session.error || message;
   const showProblem =
     session.error || (session.token && !member && !busy && message);
@@ -514,34 +533,31 @@ function App({ session }: { session: Session }) {
               </button>
             </div>
             {grid(varied.slice(0, 4))}
-            <div className="heading">
-              <h2>Fresh & pantry</h2>
-            </div>
-            <p>Tap what you have to update your matches.</p>
-            <div className="filters">
-              {[
-                "Lime",
-                "Lemon",
-                "Mint",
-                "Sugar",
-                "Simple syrup",
-                "Cranberry juice",
-                "Grapefruit soda",
-                "Salt",
-              ].map((k) => (
-                <button
-                  key={k}
-                  aria-pressed={stock.includes(k)}
-                  className={stock.includes(k) ? "selected" : ""}
-                  onClick={() => stockItem(k)}
+            {pantrySuggestions.length > 0 && (
+              <>
+                <div className="heading">
+                  <h2 id="pantry-heading">Fresh & pantry</h2>
+                </div>
+                <p>Tap an ingredient to add it to your bar.</p>
+                <div
+                  className="filters"
+                  role="group"
+                  aria-labelledby="pantry-heading"
                 >
-                  {stock.includes(k) ? "✓ " : "+ "}
-                  {k}
-                </button>
-              ))}
-            </div>
+                  {pantrySuggestions.map((item) => (
+                    <button
+                      key={item}
+                      aria-label={"Add " + item + " to My bar"}
+                      onClick={() => stockItem(item)}
+                    >
+                      + {item}
+                    </button>
+                  ))}
+                </div>
+              </>
+            )}
             {spotlight && (
-              <button onClick={() => show(spotlight)}>
+              <button className="spotlight" onClick={() => show(spotlight)}>
                 {spotlight.name} <ArrowRight size={16} />
               </button>
             )}
