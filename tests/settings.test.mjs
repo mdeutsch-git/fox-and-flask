@@ -61,12 +61,14 @@ async function openCabinet(
   t,
   {
     signed = false,
+    resume = false,
     callback,
     error,
     load,
     device,
     sync = true,
     approved = true,
+    membership,
     save,
     upload,
     online = true,
@@ -90,6 +92,7 @@ async function openCabinet(
   Object.defineProperty(w.crypto, "subtle", { value: crypto.subtle });
   Object.defineProperty(w.navigator, "onLine", { value: online });
   if (device) w.localStorage.fox = JSON.stringify(device);
+  if (resume) w.sessionStorage.setItem("fox.resume.spa", "1");
   w.HTMLDialogElement.prototype.showModal = function () {
     this.open = true;
   };
@@ -124,10 +127,12 @@ async function openCabinet(
     assert.equal(options.cache, "no-store");
     assert.equal(options.credentials, "omit");
     requests.push(url.split("/").at(-1));
-    if (url.endsWith("?membership"))
+    if (url.endsWith("?membership")) {
+      if (membership) return membership(w);
       return approved
         ? Response.json({ email: "first@example.test", id: "one", sync })
         : Response.json({}, { status: 403 });
+    }
     if (url.endsWith("scan")) {
       scans.push(options);
       return upload(options);
@@ -153,6 +158,15 @@ async function openCabinet(
   async function settings() {
     find("button.profile").click();
     await until(() => find("a[download]") && !name().disabled);
+  }
+  async function myBar() {
+    button("My bar").click();
+    await until(() => find(".stock button"));
+  }
+  function ingredient(name) {
+    return [...w.document.querySelectorAll(".stock button")].find(
+      (item) => item.querySelector("span").firstChild.textContent === name,
+    );
   }
   async function addRecipe() {
     button("Explore").click();
@@ -197,7 +211,12 @@ async function openCabinet(
     await until(() => button("Scan recipe"));
   }
   w.eval(bundle);
-  await until(() => find("button.profile") && w.provider && !w.location.search);
+  await until(
+    () =>
+      (find("button.profile") || logins.length) &&
+      w.provider &&
+      !w.location.search,
+  );
   if (signed) await until(() => requests.length);
   return {
     w,
@@ -208,6 +227,8 @@ async function openCabinet(
     exported,
     restore,
     settings,
+    myBar,
+    ingredient,
     addRecipe,
     choose,
     requests,
@@ -235,6 +256,48 @@ test("Settings starts Google sign-in without requesting the photo picker", async
   const offline = await openCabinet(t, { online: false });
   await offline.settings();
   assert.ok(offline.button("Continue with Google").disabled);
+});
+
+test("a returning tab can retry a blocked SDK session check once without reopening Google or the picker", async (t) => {
+  const a = await openCabinet(t, { resume: true });
+  assert.equal(a.logins.length, 1);
+  assert.deepEqual(JSON.parse(JSON.stringify(a.logins[0])), {
+    authorizationParams: { prompt: "none" },
+  });
+  assert.equal(a.w.sessionStorage.length, 0);
+  assert.equal(a.requests.length, 0);
+  assert.equal(a.find("input[capture]"), null);
+
+  const expired = await openCabinet(t, {
+    resume: true,
+    error: { error: "login_required", message: "internal details" },
+  });
+  await until(() => expired.find("[role=alert]"));
+  assert.match(
+    expired.find("[role=alert]").textContent,
+    /couldn’t be restored/,
+  );
+  assert.equal(expired.w.sessionStorage.length, 0);
+  assert.equal(expired.logins.length, 0);
+  await expired.settings();
+  assert.ok(expired.button("Continue with Google"));
+
+  const offline = await openCabinet(t, { resume: true, online: false });
+  assert.equal(offline.logins.length, 0);
+  await offline.myBar();
+  assert.ok(offline.ingredient("Bourbon"));
+});
+
+test("an SDK-restored session rechecks membership and logout clears the non-sensitive tab marker", async (t) => {
+  const a = await openCabinet(t, { signed: true, resume: true });
+  await a.settings();
+  assert.equal(a.logins.length, 0);
+  assert.deepEqual(a.requests, ["bar?membership", "bar"]);
+  assert.deepEqual({ ...a.w.sessionStorage }, { "fox.resume.spa": "1" });
+  assert.equal(a.w.localStorage.length, 0);
+  a.button("Sign out").click();
+  await until(() => a.logouts.length === 1);
+  assert.equal(a.w.sessionStorage.length, 0);
 });
 
 test("guests must sign in before choosing photos and only the open-scan action is passed to Auth0", async (t) => {
@@ -375,6 +438,67 @@ test("cancelled sign-in and unapproved accounts retain guest access without redi
   assert.equal(b.find("input[capture]"), null);
 });
 
+test("membership errors distinguish service failures from connectivity without displaying raw responses", async (t) => {
+  const failure =
+    (code, status = 503) =>
+    () =>
+      Response.json({ code, error: "private details" }, { status });
+  for (const [membership, expected] of [
+    [failure("google_claims", 403), /Post Login Action/],
+    [failure("email_not_approved", 403), /BAR_EMAILS/],
+    [failure("binding_changed", 403), /existing membership/],
+    [failure("site_origin", 403), /household site directly/],
+    [failure("private details", 403), /Household access was denied/],
+    [failure("auth_config"), /Netlify bar function log/],
+    [failure("signing_keys"), /Auth0 signing keys/],
+    [failure("database_config"), /database isn’t connected/],
+    [failure("database_schema"), /missing a table or column/],
+    [failure("database_unavailable"), /database availability/],
+    [failure("private details"), /HTTP 503/],
+    [() => new Response("private details", { status: 502 }), /HTTP 502/],
+    [() => new Response(null, { status: 401 }), /Session expired/],
+    [
+      (w) => {
+        throw new w.TypeError("private details");
+      },
+      /Check your connection/,
+    ],
+  ]) {
+    const a = await openCabinet(t, {
+      signed: true,
+      callback: { action: "open-scan" },
+      membership,
+    });
+    await until(() => a.find("[role=alert]"));
+    const message = a.find("[role=alert]").textContent;
+    assert.match(message, expected);
+    assert.doesNotMatch(message, /private details|Retry when online/);
+    assert.deepEqual(a.requests, ["bar?membership"]);
+    assert.equal(a.find("input[capture]"), null);
+  }
+});
+
+test("retrying after a membership outage loads the cabinet without another sign-in", async (t) => {
+  let available = false;
+  const a = await openCabinet(t, {
+    signed: true,
+    membership: () =>
+      available
+        ? Response.json({ id: "one", email: "first@example.test", sync: true })
+        : Response.json({ code: "database_unavailable" }, { status: 503 }),
+  });
+  await until(() => a.button("Account settings"));
+  a.button("Account settings").click();
+  await until(() => a.button("Retry shared cabinet"));
+  assert.match(a.status(), /database availability/);
+  available = true;
+  a.button("Retry shared cabinet").click();
+  await until(() => a.button("Refresh"));
+  assert.deepEqual(a.requests, ["bar?membership", "bar?membership", "bar"]);
+  assert.equal(a.logins.length, 0);
+  assert.equal(a.exported().owner, "one");
+});
+
 test("disabled sync still verifies membership, and scan failures leave manual entry available", async (t) => {
   const a = await openCabinet(t, {
     signed: true,
@@ -395,6 +519,94 @@ test("disabled sync still verifies membership, and scan failures leave manual en
   a.button("Enter manually").click();
   await until(() => a.button("Save recipe"));
   assert.equal(a.scans.length, 1);
+});
+
+test("stock taps serialize against acknowledged revisions and reload with the shared shopping list updated", async (t) => {
+  const first = Promise.withResolvers();
+  let cabinet = {
+    rev: 1,
+    data: { stock: [], list: ["Mint", "Lime"], imports: [] },
+  };
+  const load = (shared) => Response.json({ ...shared, cabinet });
+  const a = await openCabinet(t, {
+    signed: true,
+    device: seed,
+    load,
+    async save({ scope, rev, data }) {
+      assert.equal(scope, "cabinet");
+      assert.equal(rev, cabinet.rev);
+      if (rev === 1) await first.promise;
+      cabinet = { rev: rev + 1, data };
+      return Response.json({ rev: cabinet.rev });
+    },
+  });
+  await until(() => a.find("button.sync"));
+  await a.myBar();
+  a.ingredient("Mint").click();
+  await until(() => a.writes.length === 1);
+  assert.match(a.find("button.sync").textContent, /Saving stock/);
+  a.ingredient("Lime").click();
+  await until(
+    () => a.ingredient("Lime").getAttribute("aria-pressed") === "true",
+  );
+  a.ingredient("Mint").click();
+  await until(
+    () => a.ingredient("Mint").getAttribute("aria-pressed") === "false",
+  );
+  assert.equal(a.writes.length, 1);
+  first.resolve();
+  await until(() => a.find("button.sync").textContent.includes("Stock saved"));
+  assert.deepEqual(
+    a.writes.map(({ rev }) => rev),
+    [1, 2],
+  );
+  assert.deepEqual(cabinet.data, { stock: ["Lime"], list: [], imports: [] });
+  assert.equal(a.w.localStorage.fox, JSON.stringify(seed));
+  const reloaded = await openCabinet(t, { signed: true, resume: true, load });
+  await reloaded.settings();
+  assert.deepEqual(reloaded.exported().cabinet, cabinet.data);
+  assert.equal(reloaded.button("Save changes").disabled, true);
+});
+
+test("failed stock writes stay exportable and wait for review before another save", async (t) => {
+  const a = await openCabinet(t, {
+    signed: true,
+    save: () => Response.json({}, { status: 409 }),
+  });
+  await until(() => a.find("button.sync"));
+  await a.myBar();
+  a.ingredient("Mint").click();
+  await until(() => a.find(".toast")?.textContent.includes("Stock not saved"));
+  a.ingredient("Lime").click();
+  await a.settings();
+  assert.deepEqual(a.exported().cabinet.stock, ["Mint", "Lime"]);
+  assert.match(a.status(), /Newer cabinet/);
+  assert.equal(a.button("Save changes").disabled, false);
+  assert.equal(a.writes.length, 1);
+  assert.equal(a.w.localStorage.length, 0);
+});
+
+test("tapping stock cannot publish a pending restore or write to a session-only cabinet", async (t) => {
+  for (const sync of [true, false]) {
+    const a = await openCabinet(t, { signed: true, sync });
+    await a.settings();
+    if (sync) {
+      const backup = a.exported();
+      backup.cabinet.stock = ["Lime"];
+      a.restore(backup);
+      await until(() => a.exported().cabinet.stock.includes("Lime"));
+    } else {
+      assert.match(a.find("dialog").textContent, /BAR_SYNC=yes/);
+    }
+    a.find(".close").click();
+    await a.myBar();
+    a.ingredient("Mint").click();
+    await a.settings();
+    assert.ok(a.exported().cabinet.stock.includes("Mint"));
+    assert.equal(a.writes.length, 0);
+    assert.equal(a.w.localStorage.length, 0);
+    assert.equal(!!a.button("Save changes"), sync);
+  }
 });
 
 test("approved sessions separate guest storage, profile changes, refresh and personal exports", async (t) => {

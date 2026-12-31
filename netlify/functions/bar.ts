@@ -32,7 +32,8 @@ export default async function bar(request: Request) {
     if (member instanceof Response) return member;
     const { sql, id } = member;
     const sync = process.env.BAR_SYNC === "yes";
-    if (!update && new URL(request.url).search === "?membership")
+    // URL serializers can turn a bare ?membership flag into ?membership=.
+    if (!update && new URL(request.url).searchParams.get("membership") === "")
       return reply({ email: identity.email, id, sync });
     if (!sync) return failure(403, "Cabinet sync is disabled.");
     if (!update) {
