@@ -111,8 +111,10 @@ function App({ session }: { session: Session }) {
     changes,
     dirty,
     busy,
+    savingStock,
     message,
     update,
+    changeStock,
     edit,
     backup,
     restore,
@@ -214,7 +216,10 @@ function App({ session }: { session: Session }) {
     update({ list: unique([...list, ...items]) }, "Shopping list updated");
   }
   function stockItem(k: string) {
-    update({ stock: toggle(stock, k), list: list.filter((a) => a !== k) });
+    changeStock(
+      toggle(stock, k),
+      list.filter((a) => a !== k),
+    );
   }
   const miss = (d: Drink) => missing(d, stock);
   const ready = drinks.filter((d) => !miss(d).length),
@@ -433,13 +438,17 @@ function App({ session }: { session: Session }) {
           </div>
         )}
         {member && (
-          <button className="sync" onClick={() => S(true)}>
+          <button className="sync" aria-live="polite" onClick={() => S(true)}>
             <Cloud size={16} />
             {!member.sync
               ? "Session only · Export before leaving"
-              : dirty
-                ? "Unsaved changes · Save in Settings"
-                : "Shared bar · Refresh or manage"}
+              : savingStock
+                ? "Saving stock…"
+                : dirty
+                  ? "Unsaved changes · Save in Settings"
+                  : message === "Stock saved."
+                    ? "Stock saved · Shared bar"
+                    : "Shared bar · Refresh or manage"}
           </button>
         )}
         {tab === 0 && !featured && (
@@ -630,6 +639,15 @@ function App({ session }: { session: Session }) {
               Tap to add or remove. Water and ice are assumed. Garnishes are
               optional.
             </p>
+            {member && (
+              <p className="fine">
+                {!member.sync
+                  ? "Sync is off. Export your stock in Settings before reloading."
+                  : changes.cabinet
+                    ? "You have unsaved cabinet edits. Use Save changes in Settings to save them with your stock."
+                    : "Stock changes save automatically to the shared bar."}
+              </p>
+            )}
             {field}
             {group("In stock", stock)}
             {group(
@@ -982,11 +1000,13 @@ function App({ session }: { session: Session }) {
                   )}
                   {member && !member.sync && (
                     <p>
-                      Cabinet sync is off. Edits last until you leave or sign
-                      out.
+                      Cabinet sync is off. Export JSON before reloading or
+                      signing out. The site owner can enable shared storage by
+                      setting <code>BAR_SYNC=yes</code> in Netlify and
+                      redeploying.
                     </p>
                   )}
-                  {dirty && (
+                  {(changes.cabinet || changes.personal) && (
                     <p>
                       Unsaved edits ·{" "}
                       {[

@@ -8,6 +8,7 @@ import {
   validCabinet,
   validProfile,
   type Bar,
+  type Cabinet,
   type Profile,
 } from "./model";
 import type { Session } from "./auth";
@@ -80,10 +81,12 @@ export function useCabinet(
   const [rev, setRev] = useState({ cabinet: 0, personal: 0 });
   const [changes, setChanges] = useState(clean);
   const [busy, setBusy] = useState(false);
+  const [pendingStock, setPendingStock] = useState<Cabinet>();
+  const [writingStock, setWritingStock] = useState(false);
   const [message, msg] = useState("");
   const lock = useRef(false);
   const [controller] = useState(() => new AbortController());
-  const dirty = changes.cabinet || changes.personal;
+  const dirty = !!pendingStock || changes.cabinet || changes.personal;
   const bar = cloud ?? local;
   const index = cloud ? 0 : selected;
   const person = bar.people[index];
@@ -107,7 +110,7 @@ export function useCabinet(
   }
 
   async function run(action: () => Promise<void>) {
-    if (lock.current)
+    if (lock.current || pendingStock)
       return notify("Wait for the current operation to finish.");
     lock.current = true;
     setBusy(true);
@@ -159,6 +162,18 @@ export function useCabinet(
       },
       success,
     );
+  }
+
+  function changeStock(stock: string[], list: string[]) {
+    // Never publish a pending recipe, shopping edit or backup restore as a
+    // side effect of tapping an ingredient. Keep those edits for manual save.
+    if (!cloud || !member?.sync || changes.cabinet || lock.current)
+      return update({ stock, list });
+    const next = { ...cloud, stock, list };
+    setCloud(next);
+    setPendingStock(cabinetOf(next));
+    msg("");
+    return true;
   }
 
   async function checkMember() {
@@ -215,35 +230,59 @@ export function useCabinet(
       openPicker();
     });
   }
+  async function write(scope: Scope, data: Cabinet | Profile) {
+    const response = await request(url, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ scope, rev: rev[scope], data }),
+    });
+    if (response.status === 409)
+      throw Error(
+        "Newer " +
+          scope +
+          " changes on another device. Your edits are still here. Export them, refresh, then review before reapplying.",
+      );
+    if (!response.ok)
+      throw Error(
+        "Could not save " +
+          scope +
+          " changes. Export your edits before retrying.",
+      );
+    const result = await response.json();
+    if (result.rev !== rev[scope] + 1)
+      throw Error("Unexpected revision. Review changes before retrying.");
+    setRev((prev) => ({ ...prev, [scope]: result.rev }));
+  }
+
+  // Serialize writes against the last acknowledged revision. Taps during a
+  // request replace the waiting snapshot without changing the one in flight.
+  useEffect(() => {
+    if (!pendingStock || writingStock || controller.signal.aborted) return;
+    setWritingStock(true);
+    void write("cabinet", pendingStock)
+      .then(() => {
+        setPendingStock((last) => (last === pendingStock ? undefined : last));
+        msg("Stock saved.");
+      })
+      .catch((error) => {
+        if (controller.signal.aborted) return;
+        setPendingStock(undefined);
+        setChanges((prev) => ({ ...prev, cabinet: true }));
+        msg(
+          error instanceof Error && !(error instanceof TypeError)
+            ? error.message
+            : "Stock was not saved. Check your connection and save in Settings.",
+        );
+        notify("Stock not saved. Check Settings.");
+      })
+      .finally(() => setWritingStock(false));
+  }, [pendingStock, writingStock]);
+
   async function save() {
     if (!cloud || !member?.sync) return;
     for (const scope of ["cabinet", "personal"] as Scope[]) {
       if (!changes[scope]) continue;
-      const response = await request(url, {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          scope,
-          rev: rev[scope],
-          data: scope === "cabinet" ? cabinetOf(cloud) : person,
-        }),
-      });
-      if (response.status === 409)
-        throw Error(
-          "Newer " +
-            scope +
-            " changes on another device. Your edits are still here. Export them, refresh, then review before reapplying.",
-        );
-      if (!response.ok)
-        throw Error(
-          "Could not save " +
-            scope +
-            " changes. Export your edits before retrying.",
-        );
-      const result = await response.json();
-      if (result.rev !== rev[scope] + 1)
-        throw Error("Unexpected revision. Review changes before retrying.");
-      setRev((prev) => ({ ...prev, [scope]: result.rev }));
+      await write(scope, scope === "cabinet" ? cabinetOf(cloud) : person);
       setChanges((prev) => ({ ...prev, [scope]: false }));
     }
     msg("Changes saved.");
@@ -253,7 +292,7 @@ export function useCabinet(
     ? { owner: member.id, cabinet: cabinetOf(bar), personal: person }
     : local;
   async function restore(file: File) {
-    if (lock.current) return;
+    if (lock.current || pendingStock) return;
     lock.current = true;
     setBusy(true);
     let data: Partial<Bar>;
@@ -308,9 +347,11 @@ export function useCabinet(
     switchTo,
     changes,
     dirty,
-    busy,
-    message,
+    busy: busy || !!pendingStock,
+    savingStock: !!pendingStock,
+    message: pendingStock ? "Saving stock…" : message,
     update,
+    changeStock,
     edit,
     backup,
     restore,
