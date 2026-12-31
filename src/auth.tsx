@@ -21,6 +21,18 @@ function clearCallback() {
     history.replaceState(null, "", location.pathname);
 }
 
+function signInMessage(error?: Error) {
+  if (!error) return "";
+  // Never display raw callback text, which can include IDs and arbitrary URLs.
+  if ("error" in error && error.error === "invalid_request") {
+    if (/connection is not enabled|unknown connection/i.test(error.message))
+      return "Google sign-in is unavailable. The site owner needs to enable the Google connection in Auth0 for this app.";
+    if (error.message.includes("is not authorized to access resource server"))
+      return "Auth0 blocked sign-in. The site owner needs to check User-Delegated Access for the household API.";
+  }
+  return "Sign-in was cancelled or failed. Try again.";
+}
+
 export type Session = {
   login?: (scan: boolean) => Promise<void>;
   logout?: () => Promise<void>;
@@ -48,7 +60,10 @@ function Connected({
   async function login(scan: boolean) {
     try {
       await auth.loginWithRedirect({
-        authorizationParams: { connection: "email" },
+        authorizationParams: {
+          connection: "google-oauth2",
+          prompt: "select_account",
+        },
         appState: scan ? { action: "open-scan" } : {},
       });
     } catch {
@@ -81,11 +96,28 @@ function Connected({
               return token;
             }
           : undefined,
-        error:
-          error ||
-          (auth.error ? "Sign-in was cancelled or failed. Try again." : ""),
+        error: error || signInMessage(auth.error),
       })}
     </React.Fragment>
+  );
+}
+
+export function GoogleSignIn({
+  onClick,
+  disabled,
+}: {
+  onClick: () => void;
+  disabled?: boolean;
+}) {
+  return (
+    <button
+      type="button"
+      className="google-sign-in"
+      onClick={onClick}
+      disabled={disabled}
+    >
+      Continue with Google
+    </button>
   );
 }
 

@@ -192,6 +192,31 @@ section {
   font-size: 14px;
   gap: 18px;
 }
+.google-sign-in {
+  min-height: 44px;
+  padding: 0 16px;
+  gap: 10px;
+  border: 1px solid #747775;
+  border-radius: 24px;
+  background: white;
+  color: #1f1f1f;
+  font:
+    500 14px/20px "Google Sans",
+    system-ui,
+    sans-serif;
+}
+.google-sign-in::before {
+  content: "";
+  flex: 0 0 20px;
+  height: 20px;
+  /* Center the official 20px G from Google's 40px white web button. */
+  background: url("./google.png?inline") center / 40px 40px no-repeat;
+}
+.google-sign-in:hover {
+  color: #1f1f1f;
+  background: #f2f6ff;
+  filter: none;
+}
 .strip {
   border: 1px solid var(--line);
   border-radius: 14px;

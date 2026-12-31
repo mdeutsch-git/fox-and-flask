@@ -2,7 +2,7 @@
 
 The menu, search, serving controls and manual recipe entry work without an account. Choose **Explore → Add recipe** to enter a recipe or sign in for a photo scan. After the first successful hosted visit the public menu works offline. On iPhone, use Safari → Share → Add to Home Screen.
 
-The [live site](https://bartender.deutschlan.ca/) works in device mode. To enable email sign-in with the existing Netlify database, follow [Household setup](#household-setup). See [Verification and release checks](#verification-and-release-checks) for the checks still pending.
+For [bartender.deutschlan.ca](https://bartender.deutschlan.ca/), use **Settings → Continue with Google** after completing [Household setup](#household-setup). If you already set up Auth0 and Netlify, start with [Connect Google to Auth0](#3-connect-google-to-auth0). Device mode also works without sign-in.
 
 ## Make the menu yours
 
@@ -41,7 +41,7 @@ A static upload supports device mode only. Keep it on a separate origin from hos
 
 ## Household setup
 
-The production values below are for **`https://bartender.deutschlan.ca/`**. You can enable email sign-in first, shared storage second and paid photo imports last. Device mode stays available without an account. Before switching modes, use **Settings → Export JSON** on any device with recipes or stock you want to keep. Signing in starts a separate cabinet.
+The production values below are for **`https://bartender.deutschlan.ca/`**. You can enable Google sign-in first, shared storage second and paid photo imports last. Device mode stays available without an account. Before switching modes, use **Settings → Export JSON** on any device with recipes or stock you want to keep. Signing in starts a separate cabinet.
 
 ### Set up an isolated preview
 
@@ -63,37 +63,42 @@ In the [Auth0 Dashboard](https://manage.auth0.com/), open **Applications → App
 ### 2. Register the household API
 
 1. Open **Applications → APIs → Create API**. Name it **The Fox & Flask Household API**, set **Identifier** to `https://bartender.deutschlan.ca/api` and choose **RS256**. For the preview API use `https://preview.example.org/api`.
-2. In the API settings, turn on **Allow Offline Access** for refresh tokens. Where [application access policies](https://auth0.com/docs/get-started/apis/api-access-policies-for-applications) are available, choose **Per-app authorization** for **User-Delegated Access**, then authorize the matching SPA under **Application Access**. The app needs no machine-to-machine grant.
-3. The identifier is the token audience. It needs no new DNS record, route or Netlify redirect. If you already registered a different API identifier, use that exact value in the Action and both audience variables below. It must differ from the SPA Client ID.
+2. In the API settings, turn on **Allow Offline Access** for refresh tokens. Under [Application Access Policy](https://auth0.com/docs/get-started/apis/api-access-policies-for-applications) choose **Per-app authorization** for **User-Delegated Access** and save.
+3. On the same API, open **Application Access**. Find **The Fox & Flask** single-page application by matching its Client ID to `VITE_AUTH0_CLIENT_ID`. Select **Edit → User-Delegated Access → Grant Access → Save**. Reopen the entry to verify the [user-delegated grant](https://auth0.com/docs/get-started/applications/application-access-to-apis-client-grants). The app asks for no custom API permissions and needs no machine-to-machine **Client Access** grant. Repeat for the test application on its own API.
+4. The identifier is the token audience. It needs no new DNS record, route or Netlify redirect. If you already registered a different API identifier, use that exact value in the Action and both audience variables below. It must differ from the SPA Client ID.
 
-### 3. Enable email codes
+### 3. Connect Google to Auth0
 
-1. Use [Universal Login](https://auth0.com/docs/authenticate/passwordless/passwordless-with-universal-login). Under **Authentication → Authentication Profile**, select **Identifier First**. Check other apps in the tenant before changing shared settings.
-2. Open **Authentication → Passwordless → Email** and enable [email one-time passwords](https://auth0.com/docs/authenticate/passwordless/authentication-methods/email-otp). Keep the code in the email template. The app requests the `email` connection and users enter the code in the original browser window.
-3. In the connection's **Applications** tab, enable **The Fox & Flask**. Disable unused database and social connections for this application only. For first-time sign-in, allow passwordless sign-ups or provision the approved email identities in advance.
-4. Use Auth0's built-in email provider only for testing. For production, configure your own email provider and verified sender. Use **The Fox & Flask** and the [public fox mark](https://bartender.deutschlan.ca/fox.svg) for branding. Test delivery, resend, invalid and expired codes.
+For the existing site, keep the Auth0 SPA, API, Netlify database and eight sign-in variables. The live Auth0 tenant already redirected the new client to Google in a preflight check. Check **Authentication → Social → Google / Gmail** for the existing connection and confirm it uses your own Google credentials before release. If already configured, go to [step 4](#4-install-the-google-post-login-action). If the database already has approved members, read the account transition note below first.
 
-### 4. Add the verified email to the access token
+1. In [Google Cloud Console](https://console.cloud.google.com/), select a project and open **Google Auth Platform**. Under **Branding**, use **The Fox & Flask**, supply the support and developer contact addresses and follow [Auth0's Google instructions](https://auth0.com/docs/authenticate/identity-providers/social-identity-providers/google) for authorized domains. For personal Google accounts choose **External** under **Audience**. Add the household test accounts while testing. Request only basic identity, email and profile access.
+2. Under **Clients**, create an OAuth client of type **Web application**. Use the Auth0 host configured for this environment. The current production tenant uses these values.
 
-In **Actions → Library → Create Action → Create Custom Action**, name the Action **Fox & Flask household claims** and select **Login / Post Login**. In this production example replace `REPLACE_WITH_SPA_CLIENT_ID` with the Client ID from step 1. For the test Action also substitute the preview audience and namespace. The functions read [access token claims](https://auth0.com/docs/actions/reference/post-login/post-login-api-object).
+| Google OAuth client field | Value |
+| --- | --- |
+| Authorized JavaScript origins | `https://dev-kb0rpcmphxitnm6q.us.auth0.com` |
+| Authorized redirect URIs | `https://dev-kb0rpcmphxitnm6q.us.auth0.com/login/callback` |
 
-```js
-exports.onExecutePostLogin = async (event, api) => {
-  const audience = "https://bartender.deutschlan.ca/api";
-  const clientId = "REPLACE_WITH_SPA_CLIENT_ID";
-  const namespace = "https://bartender.deutschlan.ca/claims";
-  if (event.resource_server?.identifier !== audience ||
-      event.client.client_id !== clientId ||
-      event.connection?.strategy !== "email" ||
-      !event.user.email) return;
-  api.accessToken.setCustomClaim(namespace + "/email", event.user.email);
-  api.accessToken.setCustomClaim(namespace + "/email_verified", event.user.email_verified === true);
-};
-```
+Google returns to Auth0 at `/login/callback`. Auth0 then returns to the SPA at `https://bartender.deutschlan.ca/` using step 1. If you change Auth0 hosts, update the Google URLs and issuer settings together.
 
-Select **Deploy** in the Auth0 editor. Then [attach the Action](https://auth0.com/docs/customize/actions/write-your-first-action) under **Actions → Flows → Login** (or **Triggers → Post Login**), drag it into the flow and select **Apply**. Verify the Action runs on sign-in and token renewal.
+3. In Auth0, open **Authentication → Social → Google / Gmail**. Edit the existing connection or create one with **Create Connection**. The app requests the connection named `google-oauth2`. Use your Google OAuth **Client ID** and **Client Secret** here only. Use your own credentials for production. Keep the SPA's Auth0 Client ID in Netlify.
+4. On the Google connection's **Applications** tab, enable the matching **The Fox & Flask** SPA and save. Check the SPA's **Connections** tab. At cutover, disable passwordless email and unused connections for this SPA only. Leave connections used by other apps intact. No separate email sender is needed.
 
-Auth0 can send a code to someone outside the household. [The functions](netlify/lib/auth.ts) check `BAR_EMAILS` on every protected request in addition to signature, issuer, audience, expiry, subject, authorized SPA and verified email. First access binds issuer and subject to one normalized address. Review changes to those bindings with a database backup. Reusing an email cannot transfer ownership.
+**Existing accounts.** Auth0 treats [identities from different providers](https://auth0.com/docs/manage-users/user-accounts/user-account-linking) separately. An empty `fox_members` table needs no migration. If a member previously signed in via email, the same address with a new Google subject is blocked. Back up the database and verify control of both identities before arranging a reviewed account transition. Preserve the member UUID, profile, history and scan usage. Never delete the member row or automatically link accounts by email. Signing out of the app ends the Auth0 session. Google can remain signed in on that device.
+
+### 4. Install the Google Post Login Action
+
+In **Actions → Library**, edit the existing **Fox & Flask household claims** Action or create a **Login / Post Login** Action. Replace the old email-only code with the full contents of [auth0/post-login.cjs](auth0/post-login.cjs). In the Action editor's **Secrets** panel, add the following three entries. Auth0 reads these independently of Netlify. Use the matching test values for a separate preview Action.
+
+| Action secret name | Production value |
+| --- | --- |
+| `AUTH0_CLIENT_ID` | The **Auth0 SPA Client ID** from step 1, matching `VITE_AUTH0_CLIENT_ID` |
+| `AUTH0_AUDIENCE` | `https://bartender.deutschlan.ca/api` |
+| `AUTH0_CLAIM_NAMESPACE` | `https://bartender.deutschlan.ca/claims` |
+
+Select **Deploy** in the Auth0 editor. Under **Actions → Flows → Login** (or **Triggers → Post Login**), [attach the Action](https://auth0.com/docs/customize/actions/write-your-first-action) once and select **Apply**. Remove any superseded email-only Action for this app. Sign out and start a fresh Google sign-in so the browser obtains new tokens.
+
+The Action sets the namespaced `/provider`, `/email` and `/email_verified` [access token claims](https://auth0.com/docs/actions/reference/post-login/post-login-api-object) only for verified Google accounts on this SPA and API. Both [protected functions](netlify/lib/auth.ts) require `google-oauth2`, a verified address in `BAR_EMAILS` and a valid signed access token. Google sign-in alone grants no household access. Old tokens without the provider claim are rejected.
 
 ### 5. Prepare the existing Netlify database
 
@@ -120,11 +125,17 @@ The migration preserves an existing cabinet and leaves the old `fox_household` t
 
 ### 6. Configure Netlify and enable features in stages
 
-Open **Project configuration → Environment variables**. Use the [deploy context](https://docs.netlify.com/build/environment-variables/overview/) for the environment you're preparing. Choose **Production** for the live domain only after preview verification and approval. The scope column identifies where each value is used. Limit scopes where available. Vite embeds every `VITE_` value in public assets.
+**Netlify Free works with this app. Leave Scopes set to All scopes.** The “Used by” column below describes which part of the app reads each variable. You can skip the paid scope selector. [Netlify Functions can read variables set to all scopes](https://docs.netlify.com/build/functions/environment-variables/).
 
-Replace `YOUR_AUTH0_DOMAIN` with the Auth0 host from step 1, such as `your-tenant.ca.auth0.com`. Use the actual domain suffix Auth0 assigned. Replace `YOUR_SPA_CLIENT_ID` with the same Client ID used in the Action. For the preview use the test application's values and replace the site host in both audiences and the namespace.
+1. Open **Project configuration → Environment variables → Add a variable** on the site. For sign-in, add only the first eight entries through `BAR_EMAILS`. Netlify manages `NETLIFY_DB_URL`. Leave the sync and scan variables unset for now.
+2. Under **Values**, choose **Different value for each deploy context**. [Deploy contexts](https://docs.netlify.com/build/environment-variables/overview/#value-per-deploy-context) control which deploy gets a value. Use test settings only on a trusted preview. After approval, fill in **Production** for `bartender.deutschlan.ca`. Leave unused contexts empty. If you already entered a production value for all contexts, edit it to remove it from previews and branch deploys.
+3. Save the variables and rebuild the intended deploy. For a schema-only preview, you can skip the eight sign-in variables and stay in device mode.
 
-| Variable | Scope | Value |
+With **All scopes**, build scripts can read the variables. Only run trusted builds with private values. The [Vite client](https://vite.dev/guide/env-and-mode#env-variables) exposes the three `VITE_AUTH0_*` settings publicly. Keep the other names exactly as listed. Never add a `VITE_` prefix to the email list, database URL or Tetrate key. The SPA needs no Auth0 client secret.
+
+Replace `YOUR_AUTH0_DOMAIN` with the Auth0 host from step 1. The current live site uses `dev-kb0rpcmphxitnm6q.us.auth0.com`. Replace `YOUR_SPA_CLIENT_ID` with the same Auth0 SPA Client ID used in the Action. For the preview use the test application's values and replace the site host in both audiences and the namespace.
+
+| Variable | Used by | Value |
 | --- | --- | --- |
 | `VITE_AUTH0_DOMAIN` | Builds | `YOUR_AUTH0_DOMAIN` (host only) |
 | `VITE_AUTH0_CLIENT_ID` | Builds | `YOUR_SPA_CLIENT_ID` |
@@ -133,14 +144,14 @@ Replace `YOUR_AUTH0_DOMAIN` with the Auth0 host from step 1, such as `your-tenan
 | `AUTH0_AUDIENCE` | Functions | `https://bartender.deutschlan.ca/api` |
 | `AUTH0_CLIENT_ID` | Functions | `YOUR_SPA_CLIENT_ID` |
 | `AUTH0_CLAIM_NAMESPACE` | Functions | `https://bartender.deutschlan.ca/claims` (no final slash) |
-| `BAR_EMAILS` | Functions | Approved addresses separated by commas. Start with your own address. |
+| `BAR_EMAILS` | Functions | Verified Google account addresses separated by commas. Use each account's primary address. |
 | `NETLIFY_DB_URL` | Functions | Supplied by Netlify Database. Keep the connection string private. |
 | `BAR_SYNC` | Functions | Leave unset for sign-in testing. Set to `yes` for sharing. |
 | `SCAN_DAILY_LIMIT` | Functions | Leave unset to disable paid scans. Later use a positive integer per member per UTC day. |
 | `TETRATE_API_KEY` | Functions | Leave unset until step 7. Use a dedicated private key per environment. |
 | `TETRATE_MODEL` | Functions | Leave unset until step 7. Use an image-capable model ID verified for this key. |
 
-**Sign-in only.** Rebuild the isolated preview with the Auth0 settings and `BAR_EMAILS`. Open **Settings → Sign in with email**, enter the code and confirm Settings shows your approved email and **Cabinet sync is off**. The database now has a membership and personal record. Edits in this mode last only for the session. Sign out and check that your device cabinet returns. Approved members may see the photo picker, but the scan function rejects requests before calling the model while `SCAN_DAILY_LIMIT` is unset.
+**Sign-in only.** Rebuild the isolated preview with the Auth0 settings and `BAR_EMAILS`. Open **Settings → Continue with Google**, choose an approved Google account and confirm Settings shows your email and **Cabinet sync is off**. The database now has a membership and personal record. Edits in this mode last only for the session. Sign out and check that your device cabinet returns. Approved members may see the photo picker, but the scan function rejects requests before calling the model while `SCAN_DAILY_LIMIT` is unset.
 
 **Shared cabinet.** Add the second approved address to `BAR_EMAILS`, set `BAR_SYNC=yes` and redeploy the preview. If migrating an old cabinet, follow [the migration instructions](#optional-migration-of-a-legacy-two-profile-cabinet) before saving edits. Otherwise save a test recipe with **Settings → Save changes**. Sign in as the second member on another device and select **Refresh**. Check the shared recipe appears and the first member's notes stay private. Keep scans disabled until the spending limit is ready.
 
@@ -148,8 +159,11 @@ Replace `YOUR_AUTH0_DOMAIN` with the Auth0 host from step 1, such as `your-tenan
 | --- | --- |
 | Settings still shows **Device mode** | Check all three `VITE_AUTH0_*` build values, leave `VITE_LOCAL` unset and rebuild the intended context. Reopen the app after the new service worker activates. |
 | Auth0 reports a callback mismatch | Compare the exact host and root slash with step 1. Start login on the registered domain. |
+| Sign-in returns to the menu before reaching Google | Check the **User-Delegated Access** grant in [step 2](#2-register-the-household-api). Save the grant and retry sign-in. Changing only this Auth0 grant requires no Netlify rebuild. |
+| Auth0 reports `the connection is not enabled` | Under **Authentication → Social → Google / Gmail → Applications**, enable the matching SPA. Verify the connection is named `google-oauth2`. |
+| Google reports `redirect_uri_mismatch` | Verify the OAuth web client in Google Cloud uses the Auth0 callback from [step 3](#3-connect-google-to-auth0), including `/login/callback`. |
 | Membership returns 401 after login | Check the issuer, audience, RS256 signing, SPA Client ID and token renewal. A signed-out 401 is expected. |
-| Membership returns 403 | Check the email connection, applied Action, verified email claim, namespace, `BAR_EMAILS` and existing account binding. |
+| Membership returns 403 | Check the Google account, Action deployment and three Action secrets, verified Google claims, `BAR_EMAILS` and any prior email identity in `fox_members`. Sign out and sign in again after changing the Action. |
 | Membership returns 503 | Check the function variables, Netlify database branch and schema. Membership needs PostgreSQL even when sync is off. |
 
 ### 7. Optional Tetrate photo imports
@@ -186,14 +200,15 @@ The transaction requires untouched destination revisions. It converts recipe-nam
 | Baseline | All 13 existing tests passed on Node 24.24.0. The tracked commit built. The working copy initially lacked the handover's photo parser required by the untracked scan function. |
 | Initial recipe editor release | Clean npm install, 35 tests and production build passed. Vite reported dependency directive and bundle size warnings. |
 | Device-mode review of `8f7d1f1` | The live JS and CSS matched the Node 24 build. Offline reload, manual entry and local stock changes passed in Chrome. The Netlify badge intercepted mobile navigation taps. 34 of 35 local tests passed. The Mezcal Margarita's `tsb` unit blocked edits and copies. |
-| Auth0 setup example | Nine simulated Action and function checks passed using the documented domain, a test issuer and ephemeral keys. No live tenant or database credentials were used. |
+| Google sign-in | All 42 tests and the Node 24 build passed locally. Mobile Chrome with the real Auth0 SDK and simulated OAuth and function responses verified Google redirects, PKCE, error handling, account sign-out and return to the scan picker without uploading a photo. |
 | Netlify migration | CLI 27.33.0 applied the migration to two disposable local databases. A fresh install created five tables and one cabinet, a second run skipped the migration, and an existing manual installation kept its stock and revision. The Node 24 build passed. 35 of 36 tests passed with the same Mezcal Margarita failure. Hosted migration verification is pending. |
 | Functions | Netlify Dev served both endpoints locally with HTTP 401 and private no-store headers for missing credentials. |
 | Simulated | Local RS256 keys, mocked JWKS, router and SDK responses, and disposable PGlite PostgreSQL verified invalid tokens, eligibility, isolation, revision conflicts, concurrent quota requests, migration rollback and repeat import. PGlite serializes database execution. |
 | Browser | Headless Chrome at mobile sizes with the real SDK and simulated issuer verified PKCE, cancellation, return to picker, authorized save and logout. Offline reload, manual entry, scaling, persistence and cache contents passed. The standalone HTML opened with manual entry available. The recipe editor, variations, restore and hide/show flows were also checked offline at mobile widths. |
-| Pending | Live tenant, email delivery, token renewal, hosted PostgreSQL concurrency, Netlify edge rule, Tetrate billing and extraction, and physical iPhone Safari and installed mode. |
+| Live Auth0 redirect | A local build with the deployed SPA's public settings requested `google-oauth2` from the current Auth0 tenant. The browser received a redirect to Google and stopped before sending a request to Google. |
+| Pending | Live Google consent and Auth0 Action, token renewal, hosted PostgreSQL concurrency, Netlify edge rule, Tetrate billing and extraction, and physical iPhone Safari and installed mode. |
 
-Verify a stable isolated preview with two approved accounts and one outsider. Test email delivery, invalid codes, resend, cancellation, restart, account switching and logout on iPhone. Save and refresh as the second member, then check that only shared data is visible. Confirm the outsider cannot open the picker or incur charges.
+Verify a stable isolated preview with two approved Google accounts and one outsider. Test consent, cancellation, token renewal, restart, account switching and logout on iPhone. Save and refresh as the second member, then check that only shared data is visible. Confirm the outsider cannot open the picker or incur charges.
 
 If enabling photo imports, scan one non-sensitive written test recipe in the preview. For two servings with 90 ml bourbon, 40 ml lemon and 30 ml syrup, expect 45, 20 and 15 ml per serving.
 

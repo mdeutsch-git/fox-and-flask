@@ -40,23 +40,23 @@
     "items": [
       {
         "name": "Mezcal",
-        "q": 1.5,
-        "unit": "oz"
+        "q": 44.36,
+        "unit": "ml"
       },
       {
         "name": "Lime",
-        "q": 0.75,
-        "unit": "oz"
+        "q": 22.18,
+        "unit": "ml"
       },
       {
         "name": "Agave",
         "q": 1.0,
-        "unit": "tsb"
+        "unit": "tsp"
       },
       {
         "name": "Cointreau",
-        "q": 0.75,
-        "unit": "oz"
+        "q": 22.18,
+        "unit": "ml"
       }
     ],
     "finish": "Half salt rim",

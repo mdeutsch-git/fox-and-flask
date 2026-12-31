@@ -78,7 +78,9 @@ async function openCabinet(
       (callback
         ? "?code=sample&state=a"
         : error
-          ? "?error=access_denied&state=b"
+          ? "?error=" +
+            encodeURIComponent(error.error ?? "access_denied") +
+            "&state=b"
           : ""),
     runScripts: "outside-only",
     pretendToBeVisual: true,
@@ -103,7 +105,7 @@ async function openCabinet(
     scans = [];
   w.callback = callback;
   w.auth = {
-    user: { sub: "email|one" },
+    user: { sub: "google-oauth2|one" },
     isAuthenticated: signed,
     error,
     loginWithRedirect: async (options) => logins.push(options),
@@ -216,16 +218,38 @@ async function openCabinet(
   };
 }
 
+test("Settings starts Google sign-in without requesting the photo picker", async (t) => {
+  const a = await openCabinet(t);
+  await a.settings();
+  a.button("Continue with Google").click();
+  assert.deepEqual(JSON.parse(JSON.stringify(a.logins)), [
+    {
+      authorizationParams: {
+        connection: "google-oauth2",
+        prompt: "select_account",
+      },
+      appState: {},
+    },
+  ]);
+  assert.equal(a.requests.length, 0);
+  const offline = await openCabinet(t, { online: false });
+  await offline.settings();
+  assert.ok(offline.button("Continue with Google").disabled);
+});
+
 test("guests must sign in before choosing photos and only the open-scan action is passed to Auth0", async (t) => {
   const a = await openCabinet(t);
   await a.addRecipe();
   assert.equal(a.find("input[type=file]"), null);
-  a.button("Sign in to scan").click();
+  a.button("Continue with Google").click();
   assert.equal(
     JSON.stringify(a.logins),
     JSON.stringify([
       {
-        authorizationParams: { connection: "email" },
+        authorizationParams: {
+          connection: "google-oauth2",
+          prompt: "select_account",
+        },
         appState: { action: "open-scan" },
       },
     ]),
@@ -291,13 +315,52 @@ test("callback checks membership before the picker, keeps the photo local until 
   assert.equal(a.w.localStorage.length, 0);
 });
 
-test("cancelled sign-in and unapproved accounts retain guest access without redirect loops", async (t) => {
-  const a = await openCabinet(t, { error: true });
+test("missing Auth0 API access explains the failed sign-in without exposing the callback", async (t) => {
+  const error = Object.assign(
+    new Error(
+      'Client "example-client" is not authorized to access resource server "https://example.invalid/api"',
+    ),
+    { error: "invalid_request" },
+  );
+  const a = await openCabinet(t, { error });
   await until(() => a.find("[role=alert]"));
+  assert.match(a.find("[role=alert]").textContent, /User-Delegated Access/);
+  assert.equal(a.w.location.search, "");
+  await a.settings();
+  assert.match(a.status(), /User-Delegated Access/);
+  assert.doesNotMatch(
+    a.w.document.body.textContent,
+    /example-client|example\.invalid/,
+  );
+  assert.equal(a.logins.length, 0);
+  assert.equal(a.requests.length, 0);
+  a.button("Continue with Google").click();
+  assert.equal(a.logins.length, 1);
+});
+
+test("a disabled Auth0 Google connection keeps manual entry available", async (t) => {
+  const error = Object.assign(new Error("the connection is not enabled"), {
+    error: "invalid_request",
+  });
+  const a = await openCabinet(t, { error });
+  await until(() => a.find("[role=alert]"));
+  assert.match(a.find("[role=alert]").textContent, /Google connection/);
+  await a.addRecipe();
+  assert.match(a.find("dialog").textContent, /Google connection/);
+  assert.ok(a.button("Enter manually"));
+  assert.equal(a.find("input[type=file]"), null);
+  assert.equal(a.requests.length, 0);
+  assert.equal(a.logins.length, 0);
+});
+
+test("cancelled sign-in and unapproved accounts retain guest access without redirect loops", async (t) => {
+  const a = await openCabinet(t, { error: new Error("access_denied") });
+  await until(() => a.find("[role=alert]"));
+  assert.match(a.find("[role=alert]").textContent, /cancelled or failed/);
   assert.equal(a.w.location.search, "");
   assert.equal(a.logins.length, 0);
   await a.settings();
-  a.button("Sign in with email").click();
+  a.button("Continue with Google").click();
   assert.equal(a.logins.length, 1);
   const b = await openCabinet(t, {
     signed: true,
@@ -421,7 +484,7 @@ test("failed initial load can retry and sign-out aborts pending reads and ignore
   pending.resolve(Response.json(late));
   await a.settings();
   assert.deepEqual(a.exported(), seed);
-  assert.ok(a.button("Sign in with email"));
+  assert.ok(a.button("Continue with Google"));
 });
 
 test("a blocked shopping list edit preserves the warning and original data", async (t) => {

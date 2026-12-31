@@ -25,7 +25,7 @@ import {
   Trash2,
   ArrowUpRight,
 } from "lucide-react";
-import { Identity, type Session } from "./auth";
+import { GoogleSignIn, Identity, type Session } from "./auth";
 import { useCabinet } from "./cabinet";
 import { Scan } from "./Scan";
 import { RecipeEditor } from "./RecipeEditor";
@@ -1033,16 +1033,13 @@ function App({ session }: { session: Session }) {
               ) : session.login ? (
                 <>
                   <p>
-                    Use a one-time email code for household access. Your device
-                    cabinet stays separate.
+                    Choose the Google account approved for your household. Your
+                    device cabinet stays separate.
                   </p>
-                  <button
-                    className="gold"
+                  <GoogleSignIn
                     disabled={!online || session.restoring}
                     onClick={() => session.login?.(false)}
-                  >
-                    Sign in with email
-                  </button>
+                  />
                 </>
               ) : (
                 <p>Device mode · Household access is not configured.</p>

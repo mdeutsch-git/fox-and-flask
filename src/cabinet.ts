@@ -131,7 +131,7 @@ export function useCabinet(
     if (!response.ok)
       throw Error(
         response.status === 403
-          ? "This account is not approved for the household."
+          ? "This account is not approved for the household. Sign out and choose an approved Google account, or ask the owner to check access."
           : response.status === 401
             ? "Session expired. Sign in again."
             : "Could not verify membership. Retry when online.",
