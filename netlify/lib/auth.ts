@@ -62,7 +62,9 @@ export async function verify(request: Request): Promise<Identity | Response> {
     const email =
       typeof address === "string" ? address.toLowerCase().trim() : "";
     const allowed = BAR_EMAILS.split(",").map((s) => s.trim().toLowerCase());
+    // Require the signed connection claim even for previously issued tokens.
     if (
+      payload[ns + "/provider"] !== "google-oauth2" ||
       payload[ns + "/email_verified"] !== true ||
       !email ||
       !allowed.includes(email)

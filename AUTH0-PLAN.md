@@ -1,12 +1,12 @@
 # Fox & Flask | Auth0 and photo import implementation plan
 
-**Status** — Implemented locally on the review branch. Hosted verification and production approval remain pending. See [README.md](README.md) for the current setup, migration and test record.
+**Status** — Google sign-in through Auth0 replaces the original email-code flow. Hosted verification and production approval remain pending. See [README.md](README.md#household-setup) for the current setup, migration and test record.
 
 ## Release goal
 
-An approved household member can tap **Scan recipe**, sign in with a one-time email code, return to the photo picker and save a reviewed recipe to the shared cabinet. A second member sees the recipe and keeps independent favourites, ratings, history and notes. Guests retain the public menu and offline manual entry.
+An approved household member can use **Explore → Add recipe → Continue with Google**, return to the photo picker and save a reviewed recipe to the shared cabinet. A second member sees the recipe and keeps independent favourites, ratings, history and notes. Guests retain the public menu and offline manual entry.
 
-Use Auth0 Universal Login with an emailed code. A code can be entered in the original iPhone app window even when Mail opens separately. No password or clickable magic link is needed.
+Use the Auth0 Google social connection. Keep any pre-existing email membership bound to its original subject until the owner has verified the identity change.
 
 | Capability | Guest | Approved member |
 | --- | --- | --- |
@@ -21,10 +21,10 @@ An authenticated account outside the household gets guest access only. Signing i
 ## 1. Check the baseline and configure a test environment
 
 - Compare the connected repository with the supplied project. Keep its existing package manager and deployment conventions if they differ. Run the baseline tests and capture current behavior.
-- Create a separate Auth0 Single Page Application and a custom API with a unique audience and RS256 signing. Use Authorization Code with PKCE through @auth0/auth0-react. Configure Universal Login, Identifier First and the passwordless email connection with one-time codes. Enable it for this app and disable unused sign-in methods for this client. Check the impact of tenant-wide changes on any other applications.
-- Brand the hosted page with the Fox & Flask name and fox mark. Configure a production email provider and verified sender before launch. Test delivery, resend, expiration and invalid codes.
+- Create a separate Auth0 Single Page Application and a custom API with a unique audience and RS256 signing. Use Authorization Code with PKCE through @auth0/auth0-react. Enable the Google social connection for the SPA and disable unused sign-in methods for this client. Check the impact of tenant-wide changes on any other applications.
+- Register Google's OAuth web client with Auth0's login callback. Store the Google client credentials in Auth0. Test Google account selection, consent, cancellation and retry.
 - Register exact callback, logout and web origins for local development and a stable HTTPS test site. For example, with Netlify Dev at http://localhost:8888 use http://localhost:8888/ for callback and logout and http://localhost:8888 for the origin. Repeat for production only after verification. Avoid wildcard preview domains.
-- Configure a post-login Auth0 Action scoped to this API to include verified email and email_verified as namespaced access-token claims. Use a namespace controlled by the operator. Require a verified address on the server. An allowlist controls household access even if Auth0 creates an account for another address.
+- Deploy the [Auth0 Action](auth0/post-login.cjs) with matching SPA ID, API audience and namespace. Both functions require the signed Google provider, email and verification claims. An allowlist controls household access even if Auth0 creates an account for another address.
 
 | Proposed configuration | Location | Purpose |
 | --- | --- | --- |
@@ -37,7 +37,7 @@ An authenticated account outside the household gets guest access only. Signing i
 
 Use separate preview and production data. Leave VITE_LOCAL unset for hosted builds. No Auth0 client secret is needed in the SPA. Never expose a model key to the browser. Set an upstream spending cap and confirm provider retention terms before uploading personal photos.
 
-**Exit check** — An approved test user receives a code and obtains an access token for the intended API. Configuration errors leave guest features available and protected endpoints closed.
+**Exit check** — An approved Google test user obtains an access token for the intended API. Configuration errors leave guest features available and protected endpoints closed.
 
 ## 2. Replace both authentication paths together
 
@@ -77,15 +77,15 @@ The existing bar stores stock, list, imports and people together. Its shared API
 | Clean install, npm test, npm run build | Existing tests and new regression tests pass |
 | Local test keys and mocked router | Reject forged, expired, wrong-issuer, wrong-audience and missing tokens. Verify allowlist removal and zero unauthorized model calls. |
 | Two users and concurrent requests | Personal records stay isolated, stale writes return 409, simultaneous scans respect quota |
-| Physical iPhone in Safari and installed mode | Email code, cancel, retry, return to picker, renewal, relaunch, logout and account switch work |
+| Physical iPhone in Safari and installed mode | Google account selection, cancel, retry, return to picker, renewal, relaunch, logout and account switch work |
 | Offline and backup | Public menu and manual entry work after caching. No private responses are cached. Restore preserves counts and ownership. |
-| Isolated live preview | Both functions deployed, real email delivered, one approved non-sensitive test image scanned and saved, second account sees recipe only |
+| Isolated live preview | Both functions deployed, real Google sign-in verified, one approved non-sensitive test image scanned and saved, second account sees recipe only |
 
 Release only after recording results and unresolved limitations. Review the branch diff, migration and Netlify deployment triggers before publishing. Keep a previous deploy and database snapshot if available. On failure disable paid scans, retain guest browsing and roll back compatible code. Never reopen the legacy whole-profile endpoint against migrated private data.
 
 ## Reference documentation
 
-- [Auth0 passwordless email setup](https://developer.auth0.com/resources/labs/authentication/passwordless-with-email)
-- [Auth0 magic link limitations](https://auth0.com/docs/authenticate/passwordless/authentication-methods/email-magic-link)
+- [Auth0 Google social connection](https://auth0.com/docs/authenticate/identity-providers/social-identity-providers/google)
+- [Google Sign-In button assets](https://developers.google.com/identity/branding-guidelines)
 - [Access token validation](https://auth0.com/docs/secure/tokens/access-tokens/validate-access-tokens)
 - [Auth0 React SDK](https://auth0.com/docs/libraries/auth0-react)

@@ -9,6 +9,7 @@ import scan from "../netlify/functions/scan.ts";
 import { profile, seed } from "../src/model.ts";
 import { parseDraft, recipe } from "../src/import.ts";
 import { migrate, preview } from "../scripts/migrate.mjs";
+import { onExecutePostLogin } from "../auth0/post-login.cjs";
 
 const origin = "https://cabinet.test",
   issuer = "https://tenant.test/",
@@ -47,15 +48,30 @@ const initialMigration = await readFile(
   "utf8",
 );
 const key = await generateKeyPair("RS256");
+async function googleClaims(overrides = {}) {
+  const claims = {};
+  await onExecutePostLogin(
+    {
+      secrets: env,
+      client: { client_id: clientId },
+      resource_server: { identifier: audience },
+      connection: { strategy: "google-oauth2" },
+      user: { email: " First@Example.test ", email_verified: true },
+      ...overrides,
+    },
+    { accessToken: { setCustomClaim: (k, v) => (claims[k] = v) } },
+  );
+  return claims;
+}
+const google = await googleClaims();
 async function token(claims = {}, signer = key.privateKey) {
   return new SignJWT({
     iss: issuer,
-    sub: "email|one",
+    sub: "google-oauth2|one",
     aud: [audience, issuer + "userinfo"],
     azp: clientId,
     exp: Math.floor(Date.now() / 1000) + 300,
-    [ns + "/email"]: " First@Example.test ",
-    [ns + "/email_verified"]: true,
+    ...google,
     ...claims,
   })
     .setProtectedHeader({ kid: "test", alg: "RS256" })
@@ -63,7 +79,7 @@ async function token(claims = {}, signer = key.privateKey) {
 }
 const first = await token(),
   second = await token({
-    sub: "email|two",
+    sub: "google-oauth2|two",
     [ns + "/email"]: "second@example.test",
   });
 let calls, queries, unavailable, timeout;
@@ -146,6 +162,30 @@ test("the initial Netlify migration matches the manual schema and preserves an e
   ]);
 });
 
+test("the Action issues claims only for verified Google users on the household SPA and API", async () => {
+  assert.deepEqual(google, {
+    [ns + "/provider"]: "google-oauth2",
+    [ns + "/email"]: " First@Example.test ",
+    [ns + "/email_verified"]: true,
+  });
+  assert.deepEqual(
+    await googleClaims({ transaction: { protocol: "oauth2-refresh-token" } }),
+    google,
+  );
+  for (const event of [
+    { client: { client_id: "other" } },
+    { resource_server: { identifier: "another-api" } },
+    { secrets: {} },
+    { secrets: undefined },
+    { connection: { strategy: "email" } },
+    { connection: { strategy: "auth0" } },
+    { connection: undefined },
+    { user: { email: "first@example.test", email_verified: false } },
+    { user: { email_verified: true } },
+  ])
+    assert.deepEqual(await googleClaims(event), {});
+});
+
 test("both endpoints require signed, unexpired API access tokens from the configured SPA", async () => {
   for (const bad of [
     null,
@@ -171,6 +211,28 @@ test("both endpoints require signed, unexpired API access tokens from the config
   assert.equal(calls, 0);
 });
 
+test("old email tokens cannot open a cabinet or scan, and Google cannot inherit an email membership", async () => {
+  for (const bad of [
+    await token({ sub: "email|one", [ns + "/provider"]: undefined }),
+    await token({ [ns + "/provider"]: "email" }),
+    await token({ [ns + "/provider"]: undefined }),
+  ]) {
+    assert.equal((await request(bar, bad, "GET")).status, 403);
+    assert.equal((await upload(bad)).status, 403);
+  }
+  assert.equal(queries, 0);
+  await db.query(
+    "INSERT INTO fox_members (issuer,subject,email) VALUES ($1,$2,$3)",
+    [issuer, "email|existing", "first@example.test"],
+  );
+  assert.equal((await request(bar, first, "GET")).status, 403);
+  assert.equal((await upload(first)).status, 403);
+  assert.deepEqual((await db.query("SELECT subject FROM fox_members")).rows, [
+    { subject: "email|existing" },
+  ]);
+  assert.equal(calls, 0);
+});
+
 test("unverified or revoked users, wrong origins and changed bindings cannot access data or pay for scans", async () => {
   for (const bad of [
     await token({ [ns + "/email_verified"]: "true" }),
@@ -191,7 +253,7 @@ test("unverified or revoked users, wrong origins and changed bindings cannot acc
   assert.equal(queries, 0);
   assert.equal((await member(first)).email, "first@example.test");
   for (const collision of [
-    await token({ sub: "email|another" }),
+    await token({ sub: "google-oauth2|another" }),
     await token({ [ns + "/email"]: "second@example.test" }),
   ]) {
     assert.equal((await request(bar, collision, "GET")).status, 403);

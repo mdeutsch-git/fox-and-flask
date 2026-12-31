@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Camera, ImagePlus } from "lucide-react";
+import { GoogleSignIn } from "./auth";
 import { type Draft, parseDraft } from "./import";
 import { RecipeEditor, emptyDraft } from "./RecipeEditor";
 import type { Drink } from "./model";
@@ -133,11 +134,14 @@ export function Scan({
                         "Only approved household members can scan photos."}
                     </p>
                   )}
-                  {login && (
-                    <button className="gold" onClick={login}>
-                      {signedIn ? "Retry photo access" : "Sign in to scan"}
-                    </button>
-                  )}
+                  {login &&
+                    (signedIn ? (
+                      <button className="gold" onClick={login}>
+                        Retry photo access
+                      </button>
+                    ) : (
+                      <GoogleSignIn onClick={login} />
+                    ))}
                 </>
               )}
             </>
