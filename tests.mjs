@@ -34,6 +34,23 @@ test("quantities", () => {
   assert.equal(amount(drinks[0].items[0], 2, true), "3.04 oz");
   assert.equal(amount(drinks[0].items[2], 2, true), "6 dashes");
 });
+test("Mezcal Margarita uses one teaspoon of agave per serving in both unit views", () => {
+  const { items } = drinks.find((drink) => drink.id === "drink-002");
+  const measures = (servings, oz) =>
+    Object.fromEntries(items.map((i) => [i.name, amount(i, servings, oz)]));
+  assert.deepEqual(measures(1, true), {
+    Mezcal: "1.5 oz",
+    Lime: "0.75 oz",
+    Agave: "1 tsp",
+    Cointreau: "0.75 oz",
+  });
+  assert.deepEqual(measures(2, false), {
+    Mezcal: "88.72 ml",
+    Lime: "44.36 ml",
+    Agave: "2 tsp",
+    Cointreau: "44.36 ml",
+  });
+});
 test("restore validation", () => {
   assert.ok(valid(seed));
   assert.ok(!valid({ people: [] }));
