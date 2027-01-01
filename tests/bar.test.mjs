@@ -562,6 +562,7 @@ test("recipe edits use the shared revision while hidden IDs stay private to each
   const change = {
     id: "drink-001",
     name: "Old Fashioned",
+    photoId: 15,
     items: [{ name: "Bourbon", unit: "ml", q: 50 }],
     steps: ["Stir."],
     finish: "Orange",
@@ -575,6 +576,8 @@ test("recipe edits use the shared revision while hidden IDs stay private to each
   const other = await read(second);
   assert.deepEqual(other.cabinet.data, shared);
   assert.equal(other.personal.data.hidden, undefined);
+  const invalid = { ...shared, overrides: [{ ...change, photoId: 16 }] };
+  assert.equal((await put(second, "cabinet", invalid, 1)).status, 400);
   assert.equal(
     (await put(second, "cabinet", { ...shared, hidden: [change.id] }, 1))
       .status,

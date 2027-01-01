@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { existsSync } from "node:fs";
 import catalogue from "../src/drinks.json" with { type: "json" };
 import {
   cabinetOf,
@@ -9,7 +10,8 @@ import {
   validCabinet,
   validProfile,
 } from "../src/model.ts";
-import { recipe, recipeDraft } from "../src/import.ts";
+import { parseDraft, recipe, recipeDraft } from "../src/import.ts";
+import { photoNames } from "../src/photos.ts";
 import {
   deleteRecipe,
   library,
@@ -18,6 +20,81 @@ import {
   saveRecipe,
 } from "../src/library.ts";
 import { directions } from "../src/methods.ts";
+
+test("only a user choice can set a gallery photo and every option survives a backup", () => {
+  const draft = parseDraft({
+    name: "House highball",
+    servings: 1,
+    items: [{ name: "Soda", q: 90, unit: "ml" }],
+    steps: ["Stir."],
+    photoId: 2,
+  });
+  assert.equal(draft.photoId, undefined);
+  assert.equal(picture(recipe(draft, catalogue)), 5);
+  assert.equal(photoNames.length, 16);
+  for (const photoId of photoNames.keys()) {
+    assert.ok(
+      existsSync(new URL("../public/" + photoId + ".webp", import.meta.url)),
+    );
+    const drink = recipe({ ...draft, photoId }, catalogue);
+    const bar = { ...seed, ...saveRecipe(seed, drink) };
+    const restored = restoreDevice(JSON.parse(JSON.stringify(bar)));
+    assert.equal(picture(restored.imports[0]), photoId);
+    assert.ok(validCabinet(cabinetOf(restored)));
+  }
+});
+
+test("copies inherit the current photo and can independently pick the import default", () => {
+  const drink = catalogue[0];
+  const edit = { mode: "edit", drink };
+  const changed = recipe(
+    { ...recipeDraft(edit, catalogue), photoId: 11 },
+    catalogue,
+    edit,
+  );
+  const bar = { ...seed, ...saveRecipe(seed, changed) };
+  const { all } = library(restoreDevice(JSON.parse(JSON.stringify(bar))));
+  assert.equal(picture(all[0]), 11);
+  const copy = { mode: "copy", drink: all[0] };
+  const draft = recipeDraft(copy, all);
+  assert.equal(picture(recipe(draft, all, copy)), 11);
+  const version = recipe({ ...draft, photoId: 5 }, all, copy);
+  assert.equal(version.baseId, drink.id);
+  assert.equal(picture(version), 5);
+  assert.equal(picture(all[0]), 11);
+  const restored = library({ ...bar, overrides: [], imports: [version] });
+  assert.equal(picture(restored.all[0]), drink.pic);
+  assert.equal(picture(restored.all.at(-1)), 5);
+});
+
+test("custom recipes and menu edits reject photo references outside the gallery", () => {
+  const basic = cabinetOf(seed);
+  const [edit] = saveRecipe(basic, catalogue[0]).overrides;
+  const copy = { mode: "copy", drink: catalogue[0] };
+  const draft = recipeDraft(copy, catalogue);
+  const version = recipe(draft, catalogue, copy);
+  for (const photoId of [
+    -1,
+    16,
+    2.5,
+    "1",
+    "https://example.invalid/photo",
+    null,
+  ]) {
+    assert.throws(
+      () => recipe({ ...draft, photoId }, catalogue, copy),
+      /gallery/,
+    );
+    assert.equal(
+      validCabinet({ ...basic, imports: [{ ...version, photoId }] }),
+      false,
+    );
+    assert.equal(
+      validCabinet({ ...basic, overrides: [{ ...edit, photoId }] }),
+      false,
+    );
+  }
+});
 
 test("all built-ins can be edited and copied as one serving with their original directions", () => {
   for (const drink of catalogue) {

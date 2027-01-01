@@ -16,6 +16,7 @@ For [bartender.deutschlan.ca](https://bartender.deutschlan.ca/), use **Settings 
 These controls work offline in device mode. No additional services or schema changes are required.
 
 - **Explore → Add recipe → Enter manually** adds a drink. Enter the amounts for the whole batch and the number of servings it makes.
+- Under the recipe name, tap **Recipe photo → Change**, choose one of the 16 built-in photos, then save the recipe. You can do this while adding, editing, copying or reviewing a scan. Copies start with the source photo. Only the chosen photo number is saved. Scans never become cover photos.
 - **Edit recipe** opens a saved drink with its one-serving quantities, even when you were viewing several servings. Change the name, ingredients, amounts, units, directions or garnish, then tap **Save changes**. Favourites, ratings, notes and history stay attached.
 - **Create my version** starts a separate copy with a suggested name. Change it to taste and select **Save my version**. The source stays intact. A copy starts with its own blank notes and ratings.
 - **Explore → My recipes** brings together manual entries, scans, copies and edited menu drinks. This replaces the Imported filter.
@@ -23,6 +24,8 @@ These controls work offline in device mode. No additional services or schema cha
 - **Hide recipe** removes a drink from your profile’s menu, favourites view, recommendations and shopping suggestions. Go to **Explore → Hidden → Show recipe** to bring it back. Existing shopping list items and personal records stay in place.
 
 Recipes and edits belong to the cabinet. The two local profiles see the same recipes. When household sync is enabled, **Settings → Save changes** sends recipe changes to the shared cabinet and hidden choices to your personal record. Use **Delete recipe** only to remove a custom drink for everyone using that cabinet.
+
+After updating, reopen the app on each device before sharing a new photo choice. Older builds reject the new optional `photoId` field. Existing recipes and backups keep their previous images until you choose another.
 
 ## Where the data goes
 
@@ -224,6 +227,7 @@ The transaction requires untouched destination revisions. It converts recipe-nam
 | --- | --- |
 | Baseline | All 13 existing tests passed on Node 24.24.0. The tracked commit built. The working copy initially lacked the handover's photo parser required by the untracked scan function. |
 | Initial recipe editor release | Clean npm install, 35 tests and production build passed. Vite reported dependency directive and bundle size warnings. |
+| Recipe photo gallery | All 58 tests and the Node 24 build passed locally. Chrome loaded all 16 choices offline at 320 and 390 px wide and in the standalone HTML. Save, cancel, edit, reload and display checks passed. Automated tests covered backup restoration and sharing with a disposable database. |
 | Device-mode review of `8f7d1f1` | The live JS and CSS matched the Node 24 build. Offline reload, manual entry and local stock changes passed in Chrome. The Netlify badge intercepted mobile navigation taps. 34 of 35 local tests passed. The Mezcal Margarita's `tsb` unit blocked edits and copies. |
 | Google sign-in | All 42 tests and the Node 24 build passed locally. Mobile Chrome with the real Auth0 SDK and simulated OAuth and function responses verified Google redirects, PKCE, error handling, account sign-out and return to the scan picker without uploading a photo. |
 | Membership troubleshooting | All 49 tests and the Node 24 build passed locally. The Netlify Database emulator reproduced the old 503 for an omitted issuer slash and a missing schema. Tests distinguish missing Google claims, unapproved email addresses and membership conflicts. The site owner confirmed Google sign-in on the hosted site. |

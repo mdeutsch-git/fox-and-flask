@@ -1,5 +1,6 @@
 import catalogue from "./drinks.json" with { type: "json" };
 import { units } from "./import.ts";
+import { defaultPhoto, validPhotoId } from "./photos.ts";
 
 export type Entry = { name: string; q: number; unit: string };
 export type Drink = {
@@ -8,6 +9,7 @@ export type Drink = {
   steps?: string[];
   name: string;
   pic: number;
+  photoId?: number;
   taste: string;
   method: string;
   items: Entry[];
@@ -23,7 +25,10 @@ export type Profile = {
   notes: Record<string, string>;
   history: string[];
 };
-export type RecipeEdit = Pick<Drink, "id" | "name" | "items" | "finish"> & {
+export type RecipeEdit = Pick<
+  Drink,
+  "id" | "name" | "items" | "finish" | "photoId"
+> & {
   steps: string[];
 };
 export type Cabinet = {
@@ -119,6 +124,7 @@ export function validProfile(p: unknown, requireIds = false): p is Profile {
 function validContents(d: Record<string, unknown>) {
   return (
     text(d.name) &&
+    (!Object.hasOwn(d, "photoId") || validPhotoId(d.photoId)) &&
     text(d.finish) &&
     strings(d.steps) &&
     d.steps.length > 0 &&
@@ -147,7 +153,8 @@ function validRecipes(imports: unknown, overrides: unknown, legacy: boolean) {
   const contents = ["name", "finish", "steps", "items"];
   for (const d of overrides) {
     if (
-      !exact(d, ["id", ...contents]) ||
+      !record(d) ||
+      !exact(d, ["id", ...contents, ...optional(d, "photoId")]) ||
       !text(d.id) ||
       ids.has(d.id) ||
       !validContents(d) ||
@@ -170,6 +177,7 @@ function validRecipes(imports: unknown, overrides: unknown, legacy: boolean) {
       "method",
       "taste",
       "pic",
+      ...optional(d, "photoId"),
       ...optional(d, "baseId"),
     ];
     const name = d.name.trim().toLowerCase();
@@ -185,7 +193,7 @@ function validRecipes(imports: unknown, overrides: unknown, legacy: boolean) {
       d.source === "imported" &&
       d.method === "custom" &&
       d.taste === "Custom" &&
-      d.pic === 5
+      d.pic === defaultPhoto
     );
   });
 }

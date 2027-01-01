@@ -12,6 +12,8 @@ export function library({ imports, overrides = [] }: Cabinet) {
 }
 
 export function picture(d: Drink) {
+  // Legacy copies carry the import placeholder in pic and inherit the original.
+  if (d.photoId !== undefined) return d.photoId;
   return d.baseId ? (original(d.baseId)?.pic ?? d.pic) : d.pic;
 }
 
@@ -33,7 +35,14 @@ export function saveRecipe(bar: Cabinet, drink: Drink): Partial<Cabinet> {
     return {
       overrides: [
         ...overrides,
-        { id, name, items, finish, steps: directions(drink) },
+        {
+          id,
+          name,
+          items,
+          finish,
+          steps: directions(drink),
+          ...(drink.photoId !== undefined && { photoId: drink.photoId }),
+        },
       ],
     };
   }

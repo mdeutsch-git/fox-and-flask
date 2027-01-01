@@ -345,12 +345,15 @@ test("callback checks membership before the picker, keeps the photo local until 
   pending.resolve(
     Response.json({
       name: "Test sour",
+      photoId: 12,
       servings: 2,
       items: [{ q: 90, name: "Bourbon", unit: "ml" }],
       steps: ["Shake."],
     }),
   );
   await until(() => a.button("Save recipe"));
+  assert.equal(a.find(".photo-preview img").getAttribute("src"), "/5.webp");
+  await choosePhoto(a, 0);
   assert.equal(a.scans.length, 1);
   assert.equal(a.writes.length, 0);
   a.button("Save recipe").click();
@@ -359,6 +362,7 @@ test("callback checks membership before the picker, keeps the photo local until 
   a.button("Edit recipe").click();
   await until(() => a.button("Cancel"));
   assert.equal(a.find("input[capture]"), null);
+  assert.equal(a.find(".photo-preview img").getAttribute("src"), "/0.webp");
   typeValue(a, '[aria-label="Amount 1"]', "55");
   a.button("Save changes").click();
   await until(() => a.find(".ingredient b")?.textContent === "55 ml");
@@ -373,6 +377,7 @@ test("callback checks membership before the picker, keeps the photo local until 
   );
   assert.equal(a.writes[0].data.imports.length, 1);
   assert.equal(a.writes[0].data.imports[0].name, "Test sour");
+  assert.equal(a.writes[0].data.imports[0].photoId, 0);
   assert.equal(a.writes[0].data.imports[0].items[0].q, 55);
   assert.equal(JSON.stringify(a.writes).includes("private"), false);
   assert.equal(a.w.localStorage.length, 0);
@@ -763,6 +768,55 @@ function typeValue(app, selector, value) {
   field.dispatchEvent(new app.w.Event("input", { bubbles: true }));
 }
 
+async function choosePhoto(app, id) {
+  const preview = app.find(".photo-preview");
+  preview.click();
+  await until(() => app.find(".photo-options"));
+  const choices = app.w.document.querySelectorAll(".photo-options button");
+  assert.equal(choices.length, 16);
+  assert.equal(
+    app.find('.photo-options [aria-pressed="true"] img').src,
+    preview.querySelector("img").src,
+  );
+  choices[id].click();
+  await until(() => !app.find(".photo-options"));
+  assert.equal(
+    preview.querySelector("img").getAttribute("src"),
+    "/" + id + ".webp",
+  );
+  assert.equal(app.w.document.activeElement, preview);
+}
+
+test("a manual recipe keeps its built-in photo offline after reopening the cabinet", async (t) => {
+  const a = await openCabinet(t, { online: false });
+  await a.addRecipe();
+  a.button("Enter manually").click();
+  await until(() => a.button("Save recipe"));
+  assert.equal(a.find('dialog input[type="file"]'), null);
+  typeValue(a, ".recipe-editor input[maxlength]", "House cooler");
+  await choosePhoto(a, 15);
+  typeValue(a, '[aria-label="Ingredient 1"]', "Soda");
+  typeValue(a, '[aria-label="Amount 1"]', "90");
+  const unit = a.find('[aria-label="Unit 1"]');
+  unit.value = "ml";
+  unit.dispatchEvent(new a.w.Event("change", { bubbles: true }));
+  typeValue(a, ".recipe-editor textarea", "Stir.");
+  a.button("Save recipe").click();
+  await until(() => a.button("Edit recipe"));
+  assert.equal(a.requests.length, 0);
+  const device = JSON.parse(a.w.localStorage.getItem("fox.device.v2"));
+  assert.equal(device.imports[0].photoId, 15);
+  const reopened = await openCabinet(t, { device, online: false });
+  reopened.button("Explore").click();
+  await until(() => reopened.button("My recipes"));
+  reopened.button("My recipes").click();
+  await until(
+    () => reopened.find(".tile strong")?.textContent === "House cooler",
+  );
+  assert.equal(reopened.find(".tile img").getAttribute("src"), "/15.webp");
+  assert.equal(reopened.requests.length, 0);
+});
+
 test("offline editing, copying and restoring preserve the favourite, notes and independent version", async (t) => {
   const device = structuredClone(seed);
   device.people[0].fav = ["drink-001"];
@@ -774,6 +828,7 @@ test("offline editing, copying and restoring preserve the favourite, notes and i
   a.button("Edit recipe").click();
   await until(() => a.button("Cancel"));
   assert.equal(a.find('[aria-label="Amount 1"]').value, "45");
+  await choosePhoto(a, 11);
   typeValue(a, '[aria-label="Amount 1"]', "60");
   typeValue(a, ".recipe-editor input[maxlength]", "House pour");
   typeValue(a, ".recipe-editor textarea", "Stir over ice.");
@@ -785,6 +840,8 @@ test("offline editing, copying and restoring preserve the favourite, notes and i
   assert.equal(a.find("textarea").value, "More ice");
   a.button("Create my version").click();
   await until(() => a.button("Save my version"));
+  assert.equal(a.find(".photo-preview img").getAttribute("src"), "/11.webp");
+  await choosePhoto(a, 5);
   typeValue(a, ".recipe-editor input[maxlength]", "old fashioned");
   a.button("Save my version").click();
   await until(() => a.find(".alert"));
@@ -801,6 +858,12 @@ test("offline editing, copying and restoring preserve the favourite, notes and i
       (x) => x.textContent,
     );
   assert.deepEqual(tiles(), ["House pour", "A variation"]);
+  assert.deepEqual(
+    [...a.w.document.querySelectorAll(".tile img")].map((img) =>
+      img.getAttribute("src"),
+    ),
+    ["/11.webp", "/5.webp"],
+  );
   a.find(".tile").click();
   await until(() => a.button("Restore original"));
   a.button("Restore original").click();
@@ -816,18 +879,21 @@ test("offline editing, copying and restoring preserve the favourite, notes and i
   assert.equal(a.find(".ingredient b").textContent, "60 ml");
   a.button("Edit recipe").click();
   await until(() => a.button("Cancel"));
+  await choosePhoto(a, 7);
   typeValue(a, '[aria-label="Amount 1"]', "20");
   a.button("Cancel").click();
   await until(() => a.button("Edit recipe"));
   assert.equal(a.find(".ingredient b").textContent, "60 ml");
   a.button("Edit recipe").click();
   await until(() => a.button("Cancel"));
+  assert.equal(a.find(".photo-preview img").getAttribute("src"), "/5.webp");
   typeValue(a, '[aria-label="Amount 1"]', "30");
   a.button("Save changes").click();
   await until(() => a.button("Delete recipe"));
   const saved = JSON.parse(a.w.localStorage.getItem("fox.device.v2"));
   assert.equal(saved.imports.length, 1);
   assert.equal(saved.imports[0].items[0].q, 30);
+  assert.equal(saved.imports[0].photoId, 5);
   assert.deepEqual(saved.overrides, []);
   assert.equal(a.requests.length, 0);
 });
