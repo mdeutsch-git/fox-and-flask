@@ -33,9 +33,8 @@ import { recipeDraft, type RecipeAction } from "./import";
 import { library, saveRecipe, deleteRecipe, picture, related } from "./library";
 import { type Drink, missing, amount } from "./model";
 import { directions } from "./methods";
+import { photo } from "./photos";
 import "./style.css";
-const photo = (id: number) =>
-  (window as any).photos?.[id] || "/" + id + ".webp";
 const unique = (a: string[]) => [...new Set(a)];
 const starter = [
   "Bourbon",
@@ -467,7 +466,7 @@ function App({ session }: { session: Session }) {
             <div
               className="hero"
               style={
-                featured.id === "drink-001"
+                featured.id === "drink-001" && featured.photoId === undefined
                   ? undefined
                   : {
                       backgroundImage:

@@ -1,6 +1,7 @@
 import type { Drink } from "./model.ts";
 import catalogue from "./drinks.json" with { type: "json" };
 import { directions } from "./methods.ts";
+import { defaultPhoto, validPhotoId } from "./photos.ts";
 export const units = [
   "ml",
   "oz",
@@ -21,6 +22,7 @@ export const units = [
 type Row = { name: string; q: number | null; unit: string };
 export type Draft = {
   name: string;
+  photoId?: number;
   items: Row[];
   steps: string[];
   finish: string;
@@ -97,6 +99,7 @@ export function recipeDraft(
   }
   return {
     name,
+    ...(drink.photoId !== undefined && { photoId: drink.photoId }),
     servings: 1,
     items: drink.items.map((i) => ({ ...i })),
     finish: drink.finish,
@@ -107,6 +110,8 @@ export function recipeDraft(
 
 export function recipe(x: Draft, all: Drink[], action?: RecipeAction): Drink {
   const editing = action?.mode === "edit" ? action.drink : undefined;
+  if (x.photoId !== undefined && !validPhotoId(x.photoId))
+    throw Error("Choose a photo from the recipe gallery.");
   if (
     !x.name.trim() ||
     taken(x.name, all, editing?.id) ||
@@ -136,6 +141,7 @@ export function recipe(x: Draft, all: Drink[], action?: RecipeAction): Drink {
   });
   const content = {
     name: x.name.trim(),
+    ...(x.photoId !== undefined && { photoId: x.photoId }),
     finish: x.finish.trim() || "As desired",
     items,
     steps: x.steps.map((s) => s.trim()).filter(Boolean),
@@ -148,7 +154,7 @@ export function recipe(x: Draft, all: Drink[], action?: RecipeAction): Drink {
     ...(baseId && { baseId }),
     ...content,
     kind: "Imported",
-    pic: 5,
+    pic: defaultPhoto,
     source: "imported",
     method: "custom",
     taste: "Custom",
